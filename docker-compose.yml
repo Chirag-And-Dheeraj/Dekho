@@ -1,5 +1,3 @@
-version: '3.9'
-
 services:
   dekho-redis:
     container_name: dekho-redis
@@ -22,12 +20,16 @@ services:
 
   asynqmon:
     container_name: dekho-asynqmon
-    image: hibiken/asynqmon:0.7.2
+    build:
+      context: .
+      dockerfile: Dockerfile.render-asynqmon
     environment:
+      PORT: 8080
       REDIS_ADDR: dekho-redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
-      READ_ONLY: "${ASYNQMON_READ_ONLY:-true}"
+      ASYNQMON_USER: ${ASYNQMON_USER:-admin}
+      ASYNQMON_PASSWORD: ${ASYNQMON_PASSWORD:-local-dev-only}
     ports:
       - "${ASYNQMON_BIND_ADDRESS:-127.0.0.1}:${ASYNQMON_PORT:-8081}:8080"
     depends_on:
