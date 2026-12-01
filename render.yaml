@@ -5,6 +5,7 @@ services:
     name: dekho-api
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Dockerfile.render-api
     dockerContext: .
     healthCheckPath: /healthz
@@ -12,7 +13,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        sync: false
+        fromService:
+          type: keyvalue
+          name: line-mai-lago
+          property: connectionString
       - key: APPWRITE_PROJECT_ID
         sync: false
       - key: APPWRITE_KEY
@@ -44,6 +48,7 @@ services:
     name: dekho-worker
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Dockerfile.render-worker
     dockerContext: .
     healthCheckPath: /healthz
@@ -51,7 +56,10 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        sync: false
+        fromService:
+          type: keyvalue
+          name: line-mai-lago
+          property: connectionString
       - key: APPWRITE_PROJECT_ID
         sync: false
       - key: APPWRITE_KEY
@@ -87,19 +95,33 @@ services:
       - key: VIDEO_TASK_UNIQUE_TTL
         value: 24h
 
-  - type: web
-    name: dekho-asynqmon
-    runtime: docker
+  # Temporarily disabled to stay within the free web-service limit.
+  # - type: web
+  #   name: dekho-asynqmon
+  #   runtime: docker
+  #   plan: free
+  #   region: singapore
+  #   dockerfilePath: ./Dockerfile.render-asynqmon
+  #   dockerContext: .
+  #   healthCheckPath: /healthz
+  #   envVars:
+  #     - key: REDIS_URL
+  #       fromService:
+  #         type: keyvalue
+  #         name: line-mai-lago
+  #         property: connectionString
+  #     - key: ASYNQMON_USER
+  #       sync: false
+  #     - key: ASYNQMON_PASSWORD
+  #       sync: false
+  #     - key: DEBUG
+  #       value: "false"
+
+  # Existing free Render Key Value in Singapore. Keep it internal-only and
+  # use noeviction so queue data is not silently evicted when memory fills.
+  - type: keyvalue
+    name: line-mai-lago
     plan: free
-    dockerfilePath: ./Dockerfile.render-asynqmon
-    dockerContext: .
-    healthCheckPath: /healthz
-    envVars:
-      - key: REDIS_URL
-        sync: false
-      - key: ASYNQMON_USER
-        sync: false
-      - key: ASYNQMON_PASSWORD
-        sync: false
-      - key: DEBUG
-        value: "false"
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
