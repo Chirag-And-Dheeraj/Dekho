@@ -3,9 +3,16 @@ services:
   # before syncing the Blueprint, so Render updates it instead of creating a duplicate.
   - type: web
     name: dekho-api
+    branch: feat/separate-background-worker
     runtime: docker
     plan: free
     region: singapore
+    buildFilter:
+      ignoredPaths:
+        - ./documentation/*
+        - README.md
+    previews:
+      generation: automatic
     dockerfilePath: ./Dockerfile.render-api
     dockerContext: .
     healthCheckPath: /healthz
