@@ -1,6 +1,9 @@
 #!/bin/sh
 set -eu
 
+. /app/scripts/load_render_env.sh
+load_render_env
+
 if [ -n "${DATABASE_URL:-}" ]; then
 	database_url=$DATABASE_URL
 else

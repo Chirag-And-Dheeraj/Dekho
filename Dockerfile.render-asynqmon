@@ -13,6 +13,8 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build /out/dekho-asynqmon ./dekho-asynqmon
+COPY scripts/load_render_env.sh ./scripts/load_render_env.sh
+COPY scripts/start_render_asynqmon.sh ./scripts/start_render_asynqmon.sh
 
 EXPOSE 10000
-CMD ["/app/dekho-asynqmon"]
+CMD ["/bin/sh", "/app/scripts/start_render_asynqmon.sh"]

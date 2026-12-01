@@ -19,6 +19,7 @@ COPY database/migrations ./database/migrations
 COPY client ./client
 COPY static ./static
 COPY scripts/start_render_api.sh ./scripts/start_render_api.sh
+COPY scripts/load_render_env.sh ./scripts/load_render_env.sh
 
 ENV ADDR=0.0.0.0
 EXPOSE 10000

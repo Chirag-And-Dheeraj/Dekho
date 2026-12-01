@@ -13,8 +13,10 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY --from=build /out/dekho-worker ./dekho-worker
+COPY scripts/load_render_env.sh ./scripts/load_render_env.sh
+COPY scripts/start_render_worker.sh ./scripts/start_render_worker.sh
 
 ENV ADDR=0.0.0.0
 ENV ROOT_PATH=/tmp/dekho-worker
 EXPOSE 10000
-CMD ["/app/dekho-worker"]
+CMD ["/bin/sh", "/app/scripts/start_render_worker.sh"]
