@@ -7,9 +7,27 @@ load_render_env() {
 
 	render_port="${PORT:-}"
 	render_redis_url="${REDIS_URL:-}"
-	set -a
-	. "$secret_env_file"
-	set +a
+	while IFS= read -r line || [ -n "$line" ]; do
+		line=$(printf '%s' "$line" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/\r$//')
+		case "$line" in
+			''|\#*) continue ;;
+			*=*) key=${line%%=*}; value=${line#*=} ;;
+			*) continue ;;
+		esac
+		case "$key" in
+			[A-Za-z_]* ) ;;
+			*) continue ;;
+		esac
+		case "$key" in
+			*[!A-Za-z0-9_]*) continue ;;
+		esac
+		case "$value" in
+			\"*\") value=${value#\"}; value=${value%\"} ;;
+			\'*\') value=${value#\'}; value=${value%\'} ;;
+		esac
+		value=$(printf '%s' "$value" | sed 's/\\:/:/g')
+		export "$key=$value"
+	done < "$secret_env_file"
 
 	[ -z "$render_port" ] || PORT="$render_port"
 	[ -z "$render_redis_url" ] || REDIS_URL="$render_redis_url"
