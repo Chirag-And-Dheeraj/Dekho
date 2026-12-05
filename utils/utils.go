@@ -408,12 +408,25 @@ type ProcessingOutput struct {
 	FinalAudioCodec types.AudioCodec
 }
 
-func PostUploadProcessFile(ctx context.Context, options PostUploadProcessFileOptions) (ProcessingOutput, error) {
+func PostUploadProcessFile(ctx context.Context, options PostUploadProcessFileOptions) (output ProcessingOutput, returnErr error) {
 	videoID := options.VideoID
 	db := options.DB
 	videoProcessing := logger.Log.With("video_id", videoID)
 	videoProcessing.Info("processing video")
-	output := ProcessingOutput{}
+	hlsDirectory := filepath.Join(config.AppConfig.RootPath, storagekeys.HLSChunksFolder, videoID)
+	manifestPath := filepath.Join(config.AppConfig.RootPath, storagekeys.ManifestsFolder, videoID+".m3u8")
+	if err := cleanupLocalHLSFiles(hlsDirectory, manifestPath); err != nil {
+		return output, fmt.Errorf("clean stale HLS output before processing: %w", err)
+	}
+	completed := false
+	defer func() {
+		if completed {
+			return
+		}
+		if err := cleanupLocalHLSFiles(hlsDirectory, manifestPath); err != nil {
+			returnErr = errors.Join(returnErr, fmt.Errorf("clean partial HLS output after processing failure: %w", err))
+		}
+	}()
 
 	if thumbnailPath, err := extractThumbnail(ctx, options.SourcePath, videoID); err != nil {
 		if !videoProcessingActive(ctx, db, videoID) {
@@ -455,7 +468,19 @@ func PostUploadProcessFile(ctx context.Context, options PostUploadProcessFileOpt
 		return output, fmt.Errorf("upload HLS assets: %w", err)
 	}
 	videoProcessing.Info("uploaded HLS assets to storage")
+	completed = true
 	return output, nil
+}
+
+func cleanupLocalHLSFiles(hlsDirectory, manifestPath string) error {
+	var cleanupErr error
+	if err := os.RemoveAll(hlsDirectory); err != nil {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove HLS chunk directory: %w", err))
+	}
+	if err := os.Remove(manifestPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		cleanupErr = errors.Join(cleanupErr, fmt.Errorf("remove HLS manifest: %w", err))
+	}
+	return cleanupErr
 }
 
 func GetStorageObjectBytes(key string) ([]byte, error) {

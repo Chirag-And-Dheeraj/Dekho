@@ -192,9 +192,10 @@ const (
 )
 
 type SSEType struct {
-	ID    string `json:"id,omitempty"`
-	Event string `json:"event"`
-	Data  any    `json:"data"`
+	ID        string        `json:"id,omitempty"`
+	Event     string        `json:"event"`
+	Data      any           `json:"data"`
+	Delivered chan struct{} `json:"-"`
 }
 
 type EmailPayload struct {

@@ -322,6 +322,12 @@ func serverSentEventsHandler(w http.ResponseWriter, r *http.Request) {
 			}
 
 			rc.Flush()
+			if message.Delivered != nil {
+				select {
+				case message.Delivered <- struct{}{}:
+				default:
+				}
+			}
 		}
 	}
 }

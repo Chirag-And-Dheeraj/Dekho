@@ -20,6 +20,28 @@ func SendEventToUserByID(userID string, event string, eventID string, data any) 
 	return SendEventToUserWithID(types.UserID(userID), event, eventID, data)
 }
 
+func QueueEventToUserByID(userID string, event string, eventID string, data any) (<-chan struct{}, bool) {
+	SSEConnectionsMutex.RLock()
+	defer SSEConnectionsMutex.RUnlock()
+	userSSEChannelMap, userExists := GlobalUserSSEConnectionsMap[types.UserID(userID)]
+	if !userExists || len(userSSEChannelMap.Sessions) == 0 {
+		return nil, true
+	}
+
+	delivered := make(chan struct{}, 1)
+	accepted := true
+	for sessionID, channel := range userSSEChannelMap.Sessions {
+		message := types.SSEType{ID: eventID, Event: event, Data: data, Delivered: delivered}
+		select {
+		case channel.EventChannel <- message:
+		default:
+			log.Printf("dropping event %s for user %s on session %s because the SSE channel is full", event, userID, sessionID)
+			accepted = false
+		}
+	}
+	return delivered, accepted
+}
+
 func SendEventToUserWithID(userID types.UserID, event string, eventID string, data any) bool {
 	SSEConnectionsMutex.RLock()
 	defer SSEConnectionsMutex.RUnlock()

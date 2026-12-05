@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -309,20 +310,125 @@ func (b *Bus) handleMessages(ctx context.Context, messages []redis.XMessage) {
 		userID, _ := message.Values["user_id"].(string)
 		payload, _ := message.Values["data"].(string)
 		accepted := true
+		var delivered <-chan struct{}
 		if eventType == "video_status" && userID != "" && json.Valid([]byte(payload)) {
 			var data any
 			if err := json.Unmarshal([]byte(payload), &data); err != nil {
 				slog.Error("invalid video status event payload", "stream_id", message.ID, "error", err)
 			} else {
 				eventID, _ := message.Values["event_id"].(string)
-				accepted = shared.SendEventToUserByID(userID, eventType, eventID, data)
+				delivered, accepted = shared.QueueEventToUserByID(userID, eventType, eventID, data)
 			}
 		}
 		if !accepted {
 			continue
 		}
+		if delivered != nil {
+			select {
+			case <-delivered:
+			case <-ctx.Done():
+				return
+			case <-time.After(30 * time.Second):
+				continue
+			}
+		}
 		if err := b.redis.XAck(ctx, StreamName, b.group, message.ID).Err(); err != nil {
 			slog.Error("failed acknowledging status stream event", "stream_id", message.ID, "error", err)
 		}
 	}
+	if err := b.trimAcknowledged(ctx); err != nil {
+		slog.Error("failed trimming acknowledged status events", "error", err)
+	}
+}
+
+func (b *Bus) trimAcknowledged(ctx context.Context) error {
+	groups, err := b.redis.XInfoGroups(ctx, StreamName).Result()
+	if errors.Is(err, redis.Nil) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("read status stream consumer groups: %w", err)
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+	activeGroups := groups[:0]
+	for _, group := range groups {
+		consumers, err := b.redis.XInfoConsumers(ctx, StreamName, group.Name).Result()
+		if err != nil {
+			return fmt.Errorf("read consumers for status stream group %s: %w", group.Name, err)
+		}
+		active := false
+		for _, consumer := range consumers {
+			if consumer.Idle <= 5*time.Minute {
+				active = true
+				break
+			}
+		}
+		if !active {
+			if err := b.redis.XGroupDestroy(ctx, StreamName, group.Name).Err(); err != nil {
+				return fmt.Errorf("remove inactive status stream group %s: %w", group.Name, err)
+			}
+			continue
+		}
+		activeGroups = append(activeGroups, group)
+	}
+	groups = activeGroups
+	if len(groups) == 0 {
+		return nil
+	}
+	minID := ""
+	for _, group := range groups {
+		if group.Pending > 0 {
+			return nil
+		}
+		if group.LastDeliveredID == "0-0" {
+			return nil
+		}
+		if minID == "" {
+			minID = group.LastDeliveredID
+			continue
+		}
+		less, err := streamIDLess(group.LastDeliveredID, minID)
+		if err != nil {
+			return err
+		}
+		if less {
+			minID = group.LastDeliveredID
+		}
+	}
+	if minID == "" {
+		return nil
+	}
+	if _, err := b.redis.XTrimMinID(ctx, StreamName, minID).Result(); err != nil {
+		return fmt.Errorf("trim acknowledged status stream entries before %s: %w", minID, err)
+	}
+	return nil
+}
+
+func streamIDLess(left, right string) (bool, error) {
+	parse := func(id string) (uint64, uint64, error) {
+		parts := strings.SplitN(id, "-", 2)
+		if len(parts) != 2 {
+			return 0, 0, fmt.Errorf("invalid Redis stream ID %q", id)
+		}
+		milliseconds, err := strconv.ParseUint(parts[0], 10, 64)
+		if err != nil {
+			return 0, 0, fmt.Errorf("parse Redis stream ID %q: %w", id, err)
+		}
+		sequence, err := strconv.ParseUint(parts[1], 10, 64)
+		if err != nil {
+			return 0, 0, fmt.Errorf("parse Redis stream ID %q: %w", id, err)
+		}
+		return milliseconds, sequence, nil
+	}
+	leftMS, leftSeq, err := parse(left)
+	if err != nil {
+		return false, err
+	}
+	rightMS, rightSeq, err := parse(right)
+	if err != nil {
+		return false, err
+	}
+	return leftMS < rightMS || (leftMS == rightMS && leftSeq < rightSeq), nil
 }

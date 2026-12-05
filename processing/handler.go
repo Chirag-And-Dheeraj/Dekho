@@ -56,10 +56,17 @@ func (h *Handler) ProcessTask(ctx context.Context, task *asynq.Task) error {
 		return nil
 	}
 	if errors.Is(err, utils.ErrVideoProcessingLocked) {
-		return nil
+		return err
 	}
-	if errors.Is(err, context.Canceled) {
-		return nil
+	if errors.Is(err, context.Canceled) || errors.Is(ctx.Err(), context.Canceled) {
+		eligible, checkErr := h.videoEligibleForProcessing(ctx, payload.VideoID)
+		if checkErr != nil {
+			return errors.Join(err, checkErr)
+		}
+		if !eligible {
+			return nil
+		}
+		return err
 	}
 	retryCount, retryOK := asynq.GetRetryCount(ctx)
 	maxRetry, maxOK := asynq.GetMaxRetry(ctx)
@@ -86,9 +93,6 @@ func (h *Handler) ProcessTask(ctx context.Context, task *asynq.Task) error {
 func (h *Handler) process(ctx context.Context, videoID string) error {
 	ctx, finish, err := utils.BeginVideoProcessing(ctx, h.DB, videoID)
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
-			return nil
-		}
 		return err
 	}
 	defer finish()
@@ -166,11 +170,25 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 			return ctx.Err()
 		}
 		if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
-			return nil
+			return context.Canceled
 		}
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, output.ThumbnailURL, err)
 	}
 	return h.finish(ctx, videoID, ownerID, title, types.ProcessingCompleted, metadata, output.FinalVideoCodec, output.FinalAudioCodec, output.ThumbnailURL)
+}
+
+func (h *Handler) videoEligibleForProcessing(ctx context.Context, videoID string) (bool, error) {
+	if ctx.Err() != nil {
+		ctx = context.Background()
+	}
+	checkCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	var eligible bool
+	err := h.DB.QueryRowContext(checkCtx, `SELECT EXISTS(SELECT 1 FROM videos WHERE video_id=$1 AND delete_flag=0 AND status=$2)`, videoID, types.UploadedOnServer).Scan(&eligible)
+	if err != nil {
+		return false, fmt.Errorf("check video eligibility after cancellation: %w", err)
+	}
+	return eligible, nil
 }
 
 func (h *Handler) retryOrFail(ctx context.Context, videoID, ownerID, title string, metadata sourceMetadata, thumbnail string, cause error) error {
@@ -180,7 +198,7 @@ func (h *Handler) retryOrFail(ctx context.Context, videoID, ownerID, title strin
 		return cause
 	}
 	if errors.Is(ctx.Err(), context.Canceled) {
-		return nil
+		return errors.Join(cause, context.Canceled)
 	}
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return cause
