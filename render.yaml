@@ -3,7 +3,7 @@ services:
   # before syncing the Blueprint, so Render updates it instead of creating a duplicate.
   - type: web
     name: dekho-api
-    branch: feat/separate-background-worker
+    branch: main
     runtime: docker
     plan: free
     region: singapore
@@ -20,10 +20,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: line-mai-lago
-          property: connectionString
+        sync: false
       - key: APPWRITE_PROJECT_ID
         sync: false
       - key: APPWRITE_KEY
@@ -51,6 +48,7 @@ services:
 
   - type: web
     name: dekho-worker
+    branch: main
     runtime: docker
     plan: free
     region: singapore
@@ -61,10 +59,7 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        fromService:
-          type: keyvalue
-          name: line-mai-lago
-          property: connectionString
+        sync: false
       - key: APPWRITE_PROJECT_ID
         sync: false
       - key: APPWRITE_KEY
@@ -122,8 +117,8 @@ services:
   #     - key: DEBUG
   #       value: "false"
 
-  # Existing free Render Key Value in Singapore. Keep it internal-only and
-  # use noeviction so queue data is not silently evicted when memory fills.
+  # Retained legacy Render Key Value resource in Singapore. API and worker use
+  # Railway Redis through their manually configured REDIS_URL instead.
   - type: keyvalue
     name: line-mai-lago
     plan: free
