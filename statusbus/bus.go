@@ -70,9 +70,33 @@ func New(db *sql.DB, client *redis.Client) (*Bus, error) {
 }
 
 func (b *Bus) Run(ctx context.Context) error {
+	retryDelay := time.Second
+	for {
+		if ctx.Err() != nil {
+			return nil
+		}
+		err := b.runOnce(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		slog.Error("status event bus stopped; retrying setup", "error", err, "retry_in", retryDelay)
+		timer := time.NewTimer(retryDelay)
+		select {
+		case <-ctx.Done():
+			stopTimer(timer)
+			return nil
+		case <-timer.C:
+		}
+		retryDelay = min(retryDelay*2, time.Minute)
+	}
+}
+
+func (b *Bus) runOnce(ctx context.Context) error {
 	if err := b.redis.XGroupCreateMkStream(ctx, StreamName, b.group, "$").Err(); err != nil && !strings.Contains(err.Error(), "BUSYGROUP") {
 		return fmt.Errorf("create status stream consumer group: %w", err)
 	}
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
 	wake := make(chan struct{}, 1)
 	listener := pq.NewListener(database.ListenerConnectionString(), 2*time.Second, 30*time.Second, func(event pq.ListenerEventType, err error) {
 		if event == pq.ListenerEventReconnected {
@@ -91,15 +115,15 @@ func (b *Bus) Run(ctx context.Context) error {
 		return fmt.Errorf("listen for outbox events: %w", err)
 	}
 	initialRelayFailed := false
-	if err := b.publishPending(ctx); err != nil {
+	if err := b.publishPending(runCtx); err != nil {
 		slog.Error("initial outbox publish attempt failed; will retry", "error", err)
 		initialRelayFailed = true
 	}
 
-	go b.consume(ctx)
+	go b.consume(runCtx)
 	cleanupTicker := time.NewTicker(24 * time.Hour)
 	defer cleanupTicker.Stop()
-	if err := b.cleanupPublished(ctx); err != nil {
+	if err := b.cleanupPublished(runCtx); err != nil {
 		slog.Error("failed to clean published outbox events", "error", err)
 	}
 	retryTimer := time.NewTimer(time.Hour)
@@ -112,10 +136,10 @@ func (b *Bus) Run(ctx context.Context) error {
 	}
 	for {
 		select {
-		case <-ctx.Done():
+		case <-runCtx.Done():
 			return nil
 		case <-cleanupTicker.C:
-			if err := b.cleanupPublished(ctx); err != nil {
+			if err := b.cleanupPublished(runCtx); err != nil {
 				slog.Error("failed to clean published outbox events", "error", err)
 			}
 		case notification, ok := <-listener.Notify:
@@ -123,7 +147,7 @@ func (b *Bus) Run(ctx context.Context) error {
 				return errors.New("PostgreSQL outbox notification listener stopped")
 			}
 			if notification == nil {
-				if err := b.publishPending(ctx); err != nil {
+				if err := b.publishPending(runCtx); err != nil {
 					slog.Error("failed to publish pending video status events", "error", err)
 					retryTimer.Reset(retryDelay)
 					retryDelay = min(retryDelay*2, time.Minute)
@@ -133,7 +157,7 @@ func (b *Bus) Run(ctx context.Context) error {
 				}
 				continue
 			}
-			if err := b.publishPending(ctx); err != nil {
+			if err := b.publishPending(runCtx); err != nil {
 				slog.Error("failed to publish pending video status events", "error", err)
 				retryTimer.Reset(retryDelay)
 				retryDelay = min(retryDelay*2, time.Minute)
@@ -142,7 +166,7 @@ func (b *Bus) Run(ctx context.Context) error {
 				stopTimer(retryTimer)
 			}
 		case <-wake:
-			if err := b.publishPending(ctx); err != nil {
+			if err := b.publishPending(runCtx); err != nil {
 				slog.Error("failed to publish outbox events after PostgreSQL reconnect", "error", err)
 				retryTimer.Reset(retryDelay)
 				retryDelay = min(retryDelay*2, time.Minute)
@@ -151,7 +175,7 @@ func (b *Bus) Run(ctx context.Context) error {
 				stopTimer(retryTimer)
 			}
 		case <-retryTimer.C:
-			if err := b.publishPending(ctx); err != nil {
+			if err := b.publishPending(runCtx); err != nil {
 				slog.Error("outbox relay retry failed", "error", err)
 				retryTimer.Reset(retryDelay)
 				retryDelay = min(retryDelay*2, time.Minute)
@@ -213,8 +237,6 @@ func (b *Bus) publishPending(ctx context.Context) error {
 		for _, item := range batch {
 			_, err := b.redis.XAdd(ctx, &redis.XAddArgs{
 				Stream: StreamName,
-				MaxLen: 100000,
-				Approx: true,
 				Values: map[string]any{
 					"event_id": item.id,
 					"video_id": item.videoID,
@@ -244,19 +266,25 @@ func (b *Bus) publishPending(ctx context.Context) error {
 func (b *Bus) consume(ctx context.Context) {
 	claimTicker := time.NewTicker(30 * time.Second)
 	defer claimTicker.Stop()
+	claimCursor := "0-0"
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-claimTicker.C:
-			messages, _, err := b.redis.XAutoClaim(ctx, &redis.XAutoClaimArgs{
+			messages, nextCursor, err := b.redis.XAutoClaim(ctx, &redis.XAutoClaimArgs{
 				Stream: StreamName, Group: b.group, Consumer: b.consumer,
-				MinIdle: time.Minute, Start: "0-0", Count: 50,
+				MinIdle: time.Minute, Start: claimCursor, Count: 50,
 			}).Result()
 			if err != nil && !errors.Is(err, redis.Nil) {
 				slog.Error("failed reclaiming pending status events", "error", err)
 			} else {
 				b.handleMessages(ctx, messages)
+				if nextCursor == "" || nextCursor == "0-0" {
+					claimCursor = "0-0"
+				} else {
+					claimCursor = nextCursor
+				}
 			}
 		default:
 			streams, err := b.redis.XReadGroup(ctx, &redis.XReadGroupArgs{

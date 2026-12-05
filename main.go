@@ -352,6 +352,10 @@ func main() {
 		slog.Error("Failed to load configuration", "error", err)
 		os.Exit(1)
 	}
+	if config.AppConfig.JWTSecretKey == "" {
+		slog.Error("JWT_SECRET_KEY must be configured and shared by all API replicas")
+		os.Exit(1)
+	}
 
 	logger.Init(config.AppConfig.Debug)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

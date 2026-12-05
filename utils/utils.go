@@ -35,6 +35,8 @@ var videoProcessingJobs = struct {
 	cancel map[string]context.CancelFunc
 }{cancel: make(map[string]context.CancelFunc)}
 
+var ErrVideoProcessingLocked = errors.New("video is already being processed")
+
 func CancelVideoProcessing(videoID string) {
 	videoProcessingJobs.Lock()
 	if cancel := videoProcessingJobs.cancel[videoID]; cancel != nil {
@@ -49,7 +51,7 @@ func BeginVideoProcessing(ctx context.Context, db *sql.DB, videoID string) (cont
 	if videoProcessingJobs.cancel[videoID] != nil {
 		videoProcessingJobs.Unlock()
 		cancel()
-		return nil, nil, fmt.Errorf("video %q is already being processed", videoID)
+		return nil, nil, fmt.Errorf("video %q: %w", videoID, ErrVideoProcessingLocked)
 	}
 	videoProcessingJobs.cancel[videoID] = cancel
 	videoProcessingJobs.Unlock()
@@ -59,10 +61,16 @@ func BeginVideoProcessing(ctx context.Context, db *sql.DB, videoID string) (cont
 		finishVideoProcessing(videoID, cancel, nil)
 		return nil, nil, fmt.Errorf("get database connection for video processing: %w", err)
 	}
-	if _, err := conn.ExecContext(processingCtx, `SELECT pg_advisory_lock(hashtextextended($1, 0))`, videoID); err != nil {
+	var locked bool
+	if err := conn.QueryRowContext(processingCtx, `SELECT pg_try_advisory_lock(hashtextextended($1, 0))`, videoID).Scan(&locked); err != nil {
 		discardSQLConn(conn)
 		finishVideoProcessing(videoID, cancel, nil)
 		return nil, nil, fmt.Errorf("lock video processing: %w", err)
+	}
+	if !locked {
+		_ = conn.Close()
+		finishVideoProcessing(videoID, cancel, nil)
+		return nil, nil, fmt.Errorf("video %q: %w", videoID, ErrVideoProcessingLocked)
 	}
 
 	var active bool
@@ -76,7 +84,32 @@ func BeginVideoProcessing(ctx context.Context, db *sql.DB, videoID string) (cont
 		finishVideoProcessing(videoID, cancel, nil)
 		return nil, nil, context.Canceled
 	}
-	return processingCtx, func() { finishVideoProcessing(videoID, cancel, conn) }, nil
+	watchCtx, stopWatching := context.WithCancel(context.Background())
+	go watchVideoDeletion(watchCtx, db, videoID, cancel)
+	return processingCtx, func() {
+		stopWatching()
+		finishVideoProcessing(videoID, cancel, conn)
+	}, nil
+}
+
+func watchVideoDeletion(ctx context.Context, db *sql.DB, videoID string, cancel context.CancelFunc) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			queryCtx, stop := context.WithTimeout(ctx, 3*time.Second)
+			var active bool
+			err := db.QueryRowContext(queryCtx, `SELECT EXISTS(SELECT 1 FROM videos WHERE video_id=$1 AND delete_flag=0)`, videoID).Scan(&active)
+			stop()
+			if err == nil && !active {
+				cancel()
+				return
+			}
+		}
+	}
 }
 
 func finishVideoProcessing(videoID string, cancel context.CancelFunc, conn *sql.Conn) {
@@ -169,49 +202,64 @@ func uploadThumbnailToStorage(ctx context.Context, videoID string, db *sql.DB) (
 	return thumbnailURL, nil
 }
 
-func breakFile(ctx context.Context, videoPath string, videoID string, db *sql.DB) error {
+func breakFile(ctx context.Context, videoPath string, videoID string, db *sql.DB) (types.VideoCodec, types.AudioCodec, error) {
 	videoProcessing := logger.Log.With("video_id", videoID)
 	videoProcessing.Debug("Breaking file into HLS chunks", "video_path", videoPath)
 	hlsDirectory := filepath.Join(config.AppConfig.RootPath, storagekeys.HLSChunksFolder, videoID)
 	manifestPath := filepath.Join(config.AppConfig.RootPath, storagekeys.ManifestsFolder, videoID+".m3u8")
 	if err := os.MkdirAll(hlsDirectory, os.ModePerm); err != nil {
-		return fmt.Errorf("create HLS chunk directory: %w", err)
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, fmt.Errorf("create HLS chunk directory: %w", err)
 	}
 	if err := os.MkdirAll(filepath.Dir(manifestPath), os.ModePerm); err != nil {
-		return fmt.Errorf("create manifest directory: %w", err)
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, fmt.Errorf("create manifest directory: %w", err)
 	}
 	metaData, err := extractMetaData(ctx, videoPath)
 	if err != nil {
-		return fmt.Errorf("extract video metadata: %w", err)
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, fmt.Errorf("extract video metadata: %w", err)
 	}
 	if !videoProcessingActive(ctx, db, videoID) {
-		return context.Canceled
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, context.Canceled
 	}
-	videoCodec, audioCodec := "", ""
+	videoNeedsTranscode, audioNeedsTranscode := false, false
+	hasVideo, hasAudio := false, false
 	for _, stream := range metaData.Streams {
 		switch stream.CodecType {
 		case "video":
-			videoCodec = stream.CodecName
+			hasVideo = true
+			if !strings.EqualFold(stream.CodecName, "h264") {
+				videoNeedsTranscode = true
+			}
 		case "audio":
-			audioCodec = stream.CodecName
+			hasAudio = true
+			if !strings.EqualFold(stream.CodecName, "aac") {
+				audioNeedsTranscode = true
+			}
 		}
 	}
+	if !hasVideo {
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, errors.New("source has no video stream")
+	}
 	videoCodecAction, audioCodecAction := "copy", "copy"
-	if videoCodec != "h264" {
-		videoProcessing.Info("Converting video codec", "old_video_codec", videoCodec, "new_video_codec", "h264")
+	finalVideoCodec := types.VideoCodecH264
+	if videoNeedsTranscode {
+		videoProcessing.Info("Converting video streams", "new_video_codec", "h264")
 		videoCodecAction = "libx264"
 	}
-	if audioCodec != "aac" {
-		videoProcessing.Info("Converting audio codec", "old_audio_codec", audioCodec, "new_audio_codec", "aac")
+	finalAudioCodec := types.AudioCodecNone
+	if hasAudio {
+		finalAudioCodec = types.AudioCodecAAC
+	}
+	if audioNeedsTranscode {
+		videoProcessing.Info("Converting audio streams", "new_audio_codec", "aac")
 		audioCodecAction = "aac"
 	}
 	segmentPattern := filepath.Join(hlsDirectory, videoID+"_segment_no_%d.ts")
 	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-protocol_whitelist", "file", "-i", videoPath, "-c:v", videoCodecAction, "-preset", "veryfast", "-c:a", audioCodecAction, "-map", "0", "-f", "segment", "-segment_time", "4", "-segment_format", "mpegts", "-segment_list", manifestPath, "-segment_list_type", "m3u8", segmentPattern)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("break file into HLS chunks: %w, output: %s", err, string(output))
+		return types.VideoCodecUnknown, types.AudioCodecUnknown, fmt.Errorf("break file into HLS chunks: %w, output: %s", err, string(output))
 	}
-	return nil
+	return finalVideoCodec, finalAudioCodec, nil
 }
 
 func uploadHLSAssetsToStorage(ctx context.Context, videoID string, db *sql.DB) (err error) {
@@ -355,7 +403,9 @@ type PostUploadProcessFileOptions struct {
 }
 
 type ProcessingOutput struct {
-	ThumbnailURL string
+	ThumbnailURL    string
+	FinalVideoCodec types.VideoCodec
+	FinalAudioCodec types.AudioCodec
 }
 
 func PostUploadProcessFile(ctx context.Context, options PostUploadProcessFileOptions) (ProcessingOutput, error) {
@@ -385,12 +435,15 @@ func PostUploadProcessFile(ctx context.Context, options PostUploadProcessFileOpt
 	if !videoProcessingActive(ctx, db, videoID) {
 		return output, context.Canceled
 	}
-	if err := breakFile(ctx, options.SourcePath, videoID, db); err != nil {
+	finalVideoCodec, finalAudioCodec, err := breakFile(ctx, options.SourcePath, videoID, db)
+	if err != nil {
 		if !videoProcessingActive(ctx, db, videoID) {
 			return output, context.Canceled
 		}
 		return output, fmt.Errorf("break file into HLS segments: %w", err)
 	}
+	output.FinalVideoCodec = finalVideoCodec
+	output.FinalAudioCodec = finalAudioCodec
 	videoProcessing.Info("broken file into segments")
 	if !videoProcessingActive(ctx, db, videoID) {
 		return output, context.Canceled

@@ -2,8 +2,6 @@ package config
 
 import (
 	"bufio"
-	"crypto/rand"
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -196,13 +194,6 @@ func LoadConfig(envFile string) error {
 	}
 	if config.AppwriteS3Region == "" {
 		config.AppwriteS3Region = "auto"
-	}
-
-	if config.JWTSecretKey == "" {
-		bytes := make([]byte, 32)
-		_, _ = rand.Read(bytes)
-		config.JWTSecretKey = base64.StdEncoding.EncodeToString(bytes)
-		os.Setenv("JWT_SECRET_KEY", config.JWTSecretKey)
 	}
 
 	AppConfig = config

@@ -12,5 +12,3 @@ ALTER TABLE videos
     ADD COLUMN final_audio_codec audio_codec,
     ADD COLUMN final_container video_container,
     ADD COLUMN video_source video_source NOT NULL DEFAULT 'upload_form';
-
-ALTER TABLE videos ALTER COLUMN video_source DROP DEFAULT;

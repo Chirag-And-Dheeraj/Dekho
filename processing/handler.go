@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -36,6 +37,7 @@ type sourceMetadata struct {
 	audio     types.AudioCodec
 	container types.VideoContainer
 	source    types.VideoSource
+	hasVideo  bool
 }
 
 func (h *Handler) ProcessTask(ctx context.Context, task *asynq.Task) error {
@@ -53,13 +55,25 @@ func (h *Handler) ProcessTask(ctx context.Context, task *asynq.Task) error {
 	if err == nil {
 		return nil
 	}
+	if errors.Is(err, utils.ErrVideoProcessingLocked) {
+		return nil
+	}
+	if errors.Is(err, context.Canceled) {
+		return nil
+	}
 	retryCount, retryOK := asynq.GetRetryCount(ctx)
 	maxRetry, maxOK := asynq.GetMaxRetry(ctx)
-	if retryOK && maxOK && retryCount >= maxRetry && ctx.Err() == nil {
+	if retryOK && maxOK && retryCount >= maxRetry {
+		failureCtx := ctx
+		cancel := func() {}
+		if ctx.Err() != nil {
+			failureCtx, cancel = context.WithTimeout(context.Background(), 5*time.Second)
+		}
+		defer cancel()
 		var ownerID, title string
 		var metadata sourceMetadata
-		if loadErr := h.DB.QueryRowContext(ctx, `SELECT user_id,title,COALESCE(duration_seconds,0),COALESCE(original_video_codec::text,'unknown'),COALESCE(original_audio_codec::text,'unknown'),COALESCE(original_container::text,'unknown'),video_source::text FROM videos WHERE video_id=$1 AND delete_flag=0 AND status=$2`, payload.VideoID, types.UploadedOnServer).Scan(&ownerID, &title, &metadata.duration, &metadata.video, &metadata.audio, &metadata.container, &metadata.source); loadErr == nil {
-			if finishErr := h.finish(ctx, payload.VideoID, ownerID, title, types.ProcessingFailed, metadata, types.VideoCodecUnknown, types.AudioCodecUnknown, ""); finishErr != nil {
+		if loadErr := h.DB.QueryRowContext(failureCtx, `SELECT user_id,title,COALESCE(duration_seconds,0),COALESCE(original_video_codec::text,'unknown'),COALESCE(original_audio_codec::text,'unknown'),COALESCE(original_container::text,'unknown'),video_source::text FROM videos WHERE video_id=$1 AND delete_flag=0 AND status=$2`, payload.VideoID, types.UploadedOnServer).Scan(&ownerID, &title, &metadata.duration, &metadata.video, &metadata.audio, &metadata.container, &metadata.source); loadErr == nil {
+			if finishErr := h.finish(failureCtx, payload.VideoID, ownerID, title, types.ProcessingFailed, metadata, types.VideoCodecUnknown, types.AudioCodecUnknown, ""); finishErr != nil {
 				return errors.Join(err, finishErr)
 			}
 			logger.Log.Error("video processing failed after retries", "video_id", payload.VideoID, "error", err)
@@ -101,7 +115,7 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	object, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Key: aws.String(key)})
 	if err != nil {
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("download source video: %w", err))
 	}
@@ -120,7 +134,7 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	if _, err := io.Copy(sourceFile, object.Body); err != nil {
 		_ = sourceFile.Close()
 		if ctx.Err() != nil {
-			return nil
+			return ctx.Err()
 		}
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("write downloaded source: %w", err))
 	}
@@ -134,6 +148,9 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	}
 	metadata = normalizeMetadata(probe, filepath.Ext(key))
 	metadata.source = types.VideoSource(source)
+	if !metadata.hasVideo {
+		return h.finish(ctx, videoID, ownerID, title, types.ProcessingFailed, metadata, types.VideoCodecUnknown, types.AudioCodecUnknown, "")
+	}
 	if err := h.saveOriginalMetadata(ctx, videoID, metadata); err != nil {
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("save source metadata: %w", err))
 	}
@@ -145,20 +162,15 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 		DB:         h.DB,
 	})
 	if err != nil {
-		if ctx.Err() != nil || errors.Is(err, context.Canceled) {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return ctx.Err()
+		}
+		if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
 			return nil
 		}
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, output.ThumbnailURL, err)
 	}
-	finalVideo := types.VideoCodecH264
-	if metadata.video == types.VideoCodecH264 {
-		finalVideo = metadata.video
-	}
-	finalAudio := types.AudioCodecNone
-	if metadata.audio != types.AudioCodecNone {
-		finalAudio = types.AudioCodecAAC
-	}
-	return h.finish(ctx, videoID, ownerID, title, types.ProcessingCompleted, metadata, finalVideo, finalAudio, output.ThumbnailURL)
+	return h.finish(ctx, videoID, ownerID, title, types.ProcessingCompleted, metadata, output.FinalVideoCodec, output.FinalAudioCodec, output.ThumbnailURL)
 }
 
 func (h *Handler) retryOrFail(ctx context.Context, videoID, ownerID, title string, metadata sourceMetadata, thumbnail string, cause error) error {
@@ -167,8 +179,11 @@ func (h *Handler) retryOrFail(ctx context.Context, videoID, ownerID, title strin
 	if retryOK && maxOK && retryCount < maxRetry {
 		return cause
 	}
-	if ctx.Err() != nil {
+	if errors.Is(ctx.Err(), context.Canceled) {
 		return nil
+	}
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return cause
 	}
 	if err := h.finish(ctx, videoID, ownerID, title, types.ProcessingFailed, metadata, types.VideoCodecUnknown, types.AudioCodecUnknown, thumbnail); err != nil {
 		return errors.Join(cause, err)
@@ -190,7 +205,7 @@ func (h *Handler) finish(ctx context.Context, videoID, ownerID, title string, st
 	} else {
 		finalVideoValue, finalAudioValue, finalContainer = nil, nil, nil
 	}
-	result, err := tx.ExecContext(ctx, `UPDATE videos SET status=$1,upload_end_time=CASE WHEN $2 THEN NOW() ELSE upload_end_time END,duration_seconds=COALESCE(NULLIF($3::numeric,0::numeric),duration_seconds),original_video_codec=COALESCE($4,original_video_codec),original_audio_codec=COALESCE($5,original_audio_codec),original_container=COALESCE($6,original_container),final_video_codec=$7,final_audio_codec=$8,final_container=$9 WHERE video_id=$10 AND user_id=$11 AND delete_flag=0 AND status=$12`, status, status == types.ProcessingCompleted, metadata.duration, nullableVideoCodec(metadata.video), nullableAudioCodec(metadata.audio), nullableContainer(metadata.container), finalVideoValue, finalAudioValue, finalContainer, videoID, ownerID, types.UploadedOnServer)
+	result, err := tx.ExecContext(ctx, `UPDATE videos SET status=$1,upload_end_time=CASE WHEN $2 THEN NOW() ELSE upload_end_time END,duration_seconds=COALESCE($3::numeric,duration_seconds),original_video_codec=COALESCE($4,original_video_codec),original_audio_codec=COALESCE($5,original_audio_codec),original_container=COALESCE($6,original_container),final_video_codec=$7,final_audio_codec=$8,final_container=$9 WHERE video_id=$10 AND user_id=$11 AND delete_flag=0 AND status=$12`, status, status == types.ProcessingCompleted, nullableDuration(metadata.duration), nullableVideoCodec(metadata.video), nullableAudioCodec(metadata.audio), nullableContainer(metadata.container), finalVideoValue, finalAudioValue, finalContainer, videoID, ownerID, types.UploadedOnServer)
 	if err != nil {
 		return fmt.Errorf("update video processing status: %w", err)
 	}
@@ -225,18 +240,19 @@ func (h *Handler) finish(ctx context.Context, videoID, ownerID, title string, st
 }
 
 func (h *Handler) saveOriginalMetadata(ctx context.Context, videoID string, metadata sourceMetadata) error {
-	_, err := h.DB.ExecContext(ctx, `UPDATE videos SET duration_seconds=$1,original_video_codec=$2,original_audio_codec=$3,original_container=$4 WHERE video_id=$5 AND delete_flag=0 AND status=$6`, metadata.duration, nullableVideoCodec(metadata.video), nullableAudioCodec(metadata.audio), nullableContainer(metadata.container), videoID, types.UploadedOnServer)
+	_, err := h.DB.ExecContext(ctx, `UPDATE videos SET duration_seconds=$1,original_video_codec=$2,original_audio_codec=$3,original_container=$4 WHERE video_id=$5 AND delete_flag=0 AND status=$6`, nullableDuration(metadata.duration), nullableVideoCodec(metadata.video), nullableAudioCodec(metadata.audio), nullableContainer(metadata.container), videoID, types.UploadedOnServer)
 	return err
 }
 
 func normalizeMetadata(probe *types.FFProbeOutput, extension string) sourceMetadata {
 	metadata := sourceMetadata{video: types.VideoCodecNone, audio: types.AudioCodecNone, container: normalizeContainer(probe.Format.FormatName, extension)}
-	if duration, err := strconv.ParseFloat(probe.Format.Duration, 64); err == nil && !math.IsNaN(duration) && !math.IsInf(duration, 0) && duration >= 0 {
+	if duration, err := strconv.ParseFloat(probe.Format.Duration, 64); err == nil && !math.IsNaN(duration) && !math.IsInf(duration, 0) && duration > 0 {
 		metadata.duration = duration
 	}
 	for _, stream := range probe.Streams {
 		switch stream.CodecType {
 		case "video":
+			metadata.hasVideo = true
 			if metadata.video == types.VideoCodecNone {
 				metadata.video = normalizeVideoCodec(stream.CodecName)
 			}
@@ -266,7 +282,7 @@ func normalizeVideoCodec(codec string) types.VideoCodec {
 	case "":
 		return types.VideoCodecUnknown
 	default:
-		return types.VideoCodecOther
+		return types.VideoCodecUnknown
 	}
 }
 
@@ -289,7 +305,7 @@ func normalizeAudioCodec(codec string) types.AudioCodec {
 	case "":
 		return types.AudioCodecUnknown
 	default:
-		return types.AudioCodecOther
+		return types.AudioCodecUnknown
 	}
 }
 
@@ -341,6 +357,13 @@ func nullableContainer(value types.VideoContainer) any {
 		return nil
 	}
 	return string(value)
+}
+
+func nullableDuration(value float64) any {
+	if value <= 0 || math.IsNaN(value) || math.IsInf(value, 0) {
+		return nil
+	}
+	return value
 }
 
 func floatPointer(value float64) *float64 { return &value }

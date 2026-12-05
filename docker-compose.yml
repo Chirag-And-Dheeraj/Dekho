@@ -42,7 +42,7 @@ services:
     env_file:
       - ".env"
     environment:
-      DB_HOST: host.docker.internal
+      DB_HOST: dekho-postgres
       DB_USER: ${DB_USER}
       DB_NAME: ${DB_NAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -52,13 +52,10 @@ services:
       REDIS_ADDR: dekho-redis:6379
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
       REDIS_DB: ${REDIS_DB:-0}
-      API_INSTANCE_ID: dekho-api
       VIDEO_TASK_MAX_RETRIES: ${VIDEO_TASK_MAX_RETRIES:-5}
       VIDEO_TASK_TIMEOUT: ${VIDEO_TASK_TIMEOUT:-6h}
       VIDEO_TASK_RETENTION: ${VIDEO_TASK_RETENTION:-24h}
       VIDEO_TASK_UNIQUE_TTL: ${VIDEO_TASK_UNIQUE_TTL:-24h}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     ports:
       - "${PORT}:${PORT}"
     depends_on:
@@ -76,7 +73,7 @@ services:
     env_file:
       - ".env"
     environment:
-      DB_HOST: host.docker.internal
+      DB_HOST: dekho-postgres
       DB_USER: ${DB_USER}
       DB_NAME: ${DB_NAME}
       DB_PASSWORD: ${DB_PASSWORD}
@@ -90,8 +87,6 @@ services:
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       WORKER_SHUTDOWN_TIMEOUT: ${WORKER_SHUTDOWN_TIMEOUT:-2m}
       WORKER_HEALTH_PORT: ${WORKER_HEALTH_PORT:-8001}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     depends_on:
       dekho:
         condition: service_started

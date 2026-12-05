@@ -6,7 +6,6 @@ services:
       DB_HOST: 127.0.0.1
       PORT: "18000"
       REDIS_ADDR: 127.0.0.1:6379
-      API_INSTANCE_ID: dekho-api
     extra_hosts: !reset []
 
   dekho-worker:
