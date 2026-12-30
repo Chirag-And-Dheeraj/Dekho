@@ -24,33 +24,35 @@ class Toast {
     style.textContent = `
             .toast-container {
                 position: fixed;
-                bottom: 2.5rem;
-                right: 2.5rem;
+                bottom: 24px;
+                right: 24px;
                 z-index: 9999;
                 display: flex;
                 flex-direction: column;
                 gap: 10px;
                 pointer-events: none;
-                // border: solid red 2px;
             }
 
             .toast {
-                border-radius: 8px;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.75);
-                background: #262626;
-                padding: 12px 16px;
+                border: 1px solid #e4e8e3;
+                border-radius: 14px;
+                box-shadow: 0 12px 36px rgba(25, 35, 25, 0.14);
+                background: #ffffff;
+                padding: 14px 16px;
                 min-width: 300px;
                 max-width: 350px;
                 display: flex;
                 align-items: center;
                 gap: 12px;
                 pointer-events: auto;
-                transform: translateY(100%);
-                transition: transform 0.3s ease, opacity 0.3s ease;
+                transform: translateY(12px);
+                opacity: 0;
+                transition: transform 0.22s ease, opacity 0.22s ease;
             }
 
             .toast.show {
                 transform: translateY(0);
+                opacity: 1;
             }
 
             .toast-content {
@@ -60,13 +62,13 @@ class Toast {
             .toast-title {
                 font-weight: 900;
                 font-size: 1rem;
-                color: #f5f5f5;
+                color: #202420;
                 margin: 0 0 2px 0;
             }
 
             .toast-message {
                 font-size: 0.90rem;
-                color:  #f5f5f5;
+                color: #68706a;
                 margin: 0;
             }
 
@@ -83,23 +85,19 @@ class Toast {
             }
 
             .toast.success .toast-icon {
-                // background: #10b981;
-                font-size: 1.5rem;
-                margin: 0.5rem;
-                padding: 0.5rem;
+                color: #31835b;
+                font-size: 1.1rem;
             }
 
             .toast.error .toast-icon {
-                // background: #ef4444;
-                font-size: 1.5rem;
-                margin: 0.5rem;
-                padding: 0.5rem;
+                color: #c84b43;
+                font-size: 1.1rem;
             }
 
             .toast-close {
                 background: none;
                 border: none;
-                color: #9ca3af;
+                color: #8e958e;
                 cursor: pointer;
                 padding: 4px;
                 border-radius: 4px;
@@ -109,9 +107,20 @@ class Toast {
             }
 
             .toast-close:hover {
-                color: #6b7280;
-                background: #f3f4f6;
+                color: #414741;
+                background: #f0f2ef;
             }
+
+            :root[data-theme="dark"] .toast {
+                border-color: #303832;
+                background: #1b1f1c;
+                box-shadow: 0 12px 36px rgba(0, 0, 0, 0.38);
+            }
+
+            :root[data-theme="dark"] .toast-title { color: #eff2ee; }
+            :root[data-theme="dark"] .toast-message { color: #b0b8b0; }
+            :root[data-theme="dark"] .toast-close { color: #848d85; }
+            :root[data-theme="dark"] .toast-close:hover { color: #eff2ee; background: #252a26; }
         `;
 
     document.head.appendChild(style);
@@ -134,7 +143,7 @@ class Toast {
     toast.className = `toast ${type}`;
     const icon = document.createElement("div");
     icon.className = "toast-icon";
-    icon.textContent = type === "success" ? "✅" : "❌";
+    icon.textContent = type === "success" ? "✓" : "!";
     const content = document.createElement("div");
     content.className = "toast-content";
     const h4 = document.createElement("h4");

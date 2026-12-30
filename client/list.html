@@ -2,14 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@200&family=Megrim&family=Mystery+Quest&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-3" />
+    <script src="/static/theme.js?v=2"></script>
     <script>
       window.ENV = {
         API_URL:
@@ -17,40 +18,49 @@
             ? "http://127.0.0.1:8000"
             : window.location.hostname === "localhost"
             ? "http://localhost:8000"
-            : `https://${window.location.hostname}`,
+            : "https://" + window.location.hostname,
       };
     </script>
-    <link rel="apple-touch-icon" sizes="180x180" href="../static/logo/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../static/logo/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="../static/logo/favicon-16x16.png" />
-    <link rel="stylesheet" href="../static/style.css" />
-    <title>Dekho: Your Videos</title>
+    <title>Your videos · Dekho</title>
   </head>
-
   <body>
-    <header>
-      <a href="/">
-        <div>
-          <img src="../static/logo/dekho_logo.svg" alt="D" class="logo" />
+    <div class="app-shell">
+      <aside class="app-sidebar">
+        <a class="brand-logo" href="/" aria-label="Dekho home">
+          <img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" />
+        </a>
+        <p class="sidebar-label">YOUR SPACE</p>
+        <nav class="sidebar-nav" aria-label="Library navigation">
+          <a class="sidebar-link active" href="/list" aria-current="page">Videos</a>
+          <a class="sidebar-link" href="/upload">Upload</a>
+        </nav>
+        <div class="sidebar-footer">
+          <span class="account-avatar" aria-hidden="true">D</span>
+          <span class="account-copy"><strong>Your account</strong><span>Personal library</span></span>
         </div>
-      </a>
-      <nav>
-        <ul>
-          <li><a class="special-blue" href="/upload">Upload</a></li>
-          <li><a class="special-blue" href="/list">Videos</a></li>
-          <li><a class="special-red logout" onclick="logout()">Logout</a></li>
-        </ul>
-      </nav>
-    </header>
-    <main>
-      <h1 class="page-title special-blue">Videos</h1>
-      <video-container></video-container>
-    </main>
-    <script src="../static/toast.js"></script>
-    <script src="../static/index.js" defer></script>
-    <script src="../static/videoList/videoItem.js" defer></script>
-    <script src="../static/videoList/videoContainer.js" defer></script>
-    <script src="../static/sse-client.js" defer></script>
-    <script src="../static/script.js" defer></script>
+      </aside>
+      <div class="app-workspace">
+        <header class="app-topbar">
+          <div class="topbar-account"><span class="account-avatar" aria-hidden="true">D</span><span>Your library</span></div>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button>
+        </header>
+        <main class="workspace-content">
+          <div class="page-heading">
+            <div>
+              <h1>Your videos</h1>
+              <p>Everything you’ve saved, ready when you are.</p>
+            </div>
+            <a class="button" href="/upload">Upload video</a>
+          </div>
+          <video-container aria-label="Your video library"></video-container>
+        </main>
+      </div>
+    </div>
+    <script src="/static/toast.js"></script>
+    <script src="/static/index.js" defer></script>
+    <script src="/static/videoList/videoItem.js" defer></script>
+    <script src="/static/videoList/videoContainer.js" defer></script>
+    <script src="/static/sse-client.js" defer></script>
+    <script src="/static/script.js" defer></script>
   </body>
 </html>

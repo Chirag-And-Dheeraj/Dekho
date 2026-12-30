@@ -9,6 +9,13 @@ const descriptionError = document.getElementById("descriptionError");
 const uploadVideoButton = document.getElementById("uploadVideoButton");
 const progressContainer = document.getElementById("progressContainer");
 const progressBar = document.getElementById("progressBar");
+const selectedFile = document.getElementById("selectedFile");
+
+video.addEventListener("change", () => {
+  const file = video.files[0];
+  selectedFile.textContent = file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : "No file selected";
+  fileError.style.display = "none";
+});
 
 let uploadInProgress = false;
 let uploadInProgressVideoID = null;

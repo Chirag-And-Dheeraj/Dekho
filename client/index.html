@@ -2,20 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta property="og:title" content="Dekho: Your Video Streaming Platform" />
+    <meta name="description" content="A private home for the videos you want to keep close." />
+    <meta property="og:title" content="Dekho — your personal video library" />
     <meta property="og:url" content="https://dekho-lva4.onrender.com" />
-    <meta
-      property="og:image"
-      content="https://repository-images.githubusercontent.com/473165708/16545d35-ee9f-46d3-bfa7-b29df95dc351"
-    />
+    <meta property="og:image" content="https://repository-images.githubusercontent.com/473165708/16545d35-ee9f-46d3-bfa7-b29df95dc351" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@200&family=Megrim&family=Mystery+Quest&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-3" />
+    <script src="/static/theme.js?v=2"></script>
     <script>
       window.ENV = {
         API_URL:
@@ -23,54 +22,78 @@
             ? "http://127.0.0.1:8000"
             : window.location.hostname === "localhost"
             ? "http://localhost:8000"
-            : `https://${window.location.hostname}`,
+            : "https://" + window.location.hostname,
       };
     </script>
-    <link rel="apple-touch-icon" sizes="180x180" href="../static/logo/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../static/logo/favicon-16x16.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="../static/logo/favicon-32x32.png" />
-    <link rel="stylesheet" href="../static/style.css" />
-
-    <title>Dekho: Your Video Streaming Platform</title>
+    <title>Dekho — your personal video library</title>
   </head>
-
   <body>
-    <header>
-      <a href="/"> </a>
-      <nav>
+    <header class="site-header">
+      <a class="brand-logo" href="/" aria-label="Dekho home">
+        <img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" />
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
         <ul>
           {{if .IsLoggedIn}}
-          <li><a class="special-blue" href="/upload">Upload</a></li>
-          <li><a class="special-blue" href="/list">Videos</a></li>
-          <li><a class="special-red logout" onclick="logout()">Logout</a></li>
+          <li><a class="text-link" href="/list">Videos</a></li>
+          <li><a class="button" href="/upload">Upload video</a></li>
+          <li><button class="logout text-link" type="button" onclick="logout()">Log out</button></li>
           {{else}}
-          <li><a class="special-blue" href="/login">Login</a></li>
-          <li><a class="special-blue logout" href="/register">Register</a></li>
+          <li><a class="text-link" href="/login">Sign in</a></li>
+          <li><a class="button" href="/register">Create account</a></li>
           {{end}}
+          <li><button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button></li>
         </ul>
       </nav>
     </header>
-    <main class="main-index">
-      <section>
-        <br />
-        <img src="../static/logo/dekho_logo.svg" alt="D" class="logo_index" />
-        <br />
-        <h2>---- Make this as your ----</h2>
-        <br />
-        <ul>
-          <li>Video Storage</li>
-          <li>Media Center</li>
-          <li>Videos Collection</li>
-          <li class="special-red"><strong>...Sky is the limit...</strong></li>
-        </ul>
-        <br />
-        <br />
-        Seriously, store whatever you want. <br />
-        Secure, at one place, away from all chaos.
-        <br />
+
+    <main class="landing-page">
+      <section class="landing-copy">
+        <p class="eyebrow">Your personal video library</p>
+        <h1>Your videos,<br />all in one place.</h1>
+        <p>A private home for the videos you want to keep close. Upload, find, and watch from one simple library.</p>
+        <div class="landing-actions">
+          {{if .IsLoggedIn}}
+          <a class="button" href="/upload">Upload a video</a>
+          <a class="button button-secondary" href="/list">Open your library</a>
+          {{else}}
+          <a class="button" href="/register">Create your account</a>
+          <a class="button button-secondary" href="/login">I already have an account</a>
+          {{end}}
+        </div>
+        <span class="reassurance">No feeds to scroll. Just the videos you care about.</span>
+      </section>
+
+      <section class="library-preview" aria-label="Preview of a Dekho video library">
+        <div class="preview-heading">
+          <span>Your library</span>
+          <span>12 videos</span>
+        </div>
+        <div class="preview-grid">
+          <article class="preview-card">
+            <div class="preview-art"><span class="duration">4:28</span></div>
+            <h2>Weekend in Kyoto</h2>
+            <p>Uploaded today</p>
+          </article>
+          <article class="preview-card">
+            <div class="preview-art art-blue"><span class="duration">2:16</span></div>
+            <h2>The new workspace</h2>
+            <p>Last week</p>
+          </article>
+          <article class="preview-card">
+            <div class="preview-art art-olive"><span class="duration">8:03</span></div>
+            <h2>A quiet Sunday</h2>
+            <p>Last week</p>
+          </article>
+        </div>
       </section>
     </main>
-    <script src="../static/index.js"></script>
-    <script src="../static/script.js"></script>
+
+    <footer class="landing-footer">
+      <span>A little more room for what matters.</span>
+      <span>Dekho · Your videos, your space</span>
+    </footer>
+    <script src="/static/index.js"></script>
+    <script src="/static/script.js"></script>
   </body>
 </html>

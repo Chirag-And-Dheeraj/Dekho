@@ -2,14 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@200&family=Megrim&family=Mystery+Quest&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-3" />
+    <script src="/static/theme.js?v=2"></script>
     <script>
       window.ENV = {
         API_URL:
@@ -17,84 +18,92 @@
             ? "http://127.0.0.1:8000"
             : window.location.hostname === "localhost"
             ? "http://localhost:8000"
-            : `https://${window.location.hostname}`,
+            : "https://" + window.location.hostname,
       };
     </script>
-    <link rel="apple-touch-icon" sizes="180x180" href="../static/logo/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../static/logo/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="../static/logo/favicon-16x16.png" />
-    <link rel="stylesheet" href="../static/style.css" />
-    <title>Dekho: Upload Page</title>
+    <title>Upload a video · Dekho</title>
   </head>
-
   <body>
-    <header>
-      <a href="/">
-        <div>
-          <img src="../static/logo/dekho_logo.svg" alt="D" class="logo" />
+    <div class="app-shell">
+      <aside class="app-sidebar">
+        <a class="brand-logo" href="/" aria-label="Dekho home">
+          <img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" />
+        </a>
+        <p class="sidebar-label">YOUR SPACE</p>
+        <nav class="sidebar-nav" aria-label="Library navigation">
+          <a class="sidebar-link" href="/list">Videos</a>
+          <a class="sidebar-link active" href="/upload" aria-current="page">Upload</a>
+        </nav>
+        <div class="sidebar-footer">
+          <span class="account-avatar" aria-hidden="true">D</span>
+          <span class="account-copy"><strong>Your account</strong><span>Personal library</span></span>
         </div>
-      </a>
-      <nav>
-        <ul>
-          <li><a class="special-blue" href="/upload">Upload</a></li>
-          <li><a class="special-blue" href="/list">Videos</a></li>
-          <li><a class="special-red logout" onclick="logout()">Logout</a></li>
-        </ul>
-      </nav>
-    </header>
-    <main>
-      <h1 class="page-title special-red">Upload</h1>
-      <section id="form-section">
-        <form id="file-form">
-          <label for="title">Title</label>
-          <input
-            id="title"
-            type="text"
-            name="title"
-            placeholder="The Fast and The Furious"
-            required
-          />
-          <br />
-
-          <p id="titleError" class="special-red" style="display: none"></p>
-
-          <br />
-          <label class="block" for="description">Description</label>
-          <textarea
-            id="description"
-            type="text"
-            name="description"
-            placeholder="A movie about car racing."
-            required
-          ></textarea>
-          <br />
-
-          <p id="descriptionError" class="special-red" style="display: none"></p>
-
-          <br />
-          <label for="video">Drop that video...</label>
-          <input id="video" type="file" name="video" accept=".mp4, .mkv, .mov" />
-          <br />
-
-          <p id="fileError" class="special-red" style="display: none"></p>
-
-          <div class="progress-container" id="progressContainer">
-            <div class="progress-bar" id="progressBar"></div>
+      </aside>
+      <div class="app-workspace">
+        <header class="app-topbar">
+          <div class="topbar-account"><span class="account-avatar" aria-hidden="true">D</span><span>Your library</span></div>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button>
+        </header>
+        <main class="workspace-content">
+          <div class="page-heading">
+            <div>
+              <h1>Upload a video</h1>
+              <p>Add a video to your personal library.</p>
+            </div>
           </div>
+          <div class="upload-layout">
+            <form id="file-form" class="upload-form">
+              <h2 class="form-section-title">Video details</h2>
+              <div class="form-field">
+                <label for="title">Title</label>
+                <input id="title" type="text" name="title" placeholder="Give your video a clear name" required />
+                <p id="titleError" class="field-error" role="alert" style="display: none"></p>
+              </div>
+              <div class="form-field">
+                <label for="description">Description</label>
+                <textarea id="description" name="description" placeholder="What should you remember about this video?" required></textarea>
+                <p id="descriptionError" class="field-error" role="alert" style="display: none"></p>
+              </div>
+              <div class="form-field">
+                <span class="form-field-label">Video file</span>
+                <div class="drop-zone">
+                  <span class="upload-mark" aria-hidden="true">↑</span>
+                  <span class="drop-zone-copy">
+                    <strong>Drop your video here or browse</strong>
+                    <span>MP4, MOV, or MKV · Choose one file</span>
+                  </span>
+                  <label class="sr-only" for="video">Choose a video file</label>
+                  <input id="video" class="file-input" type="file" name="video" accept=".mp4, .mkv, .mov" />
+                </div>
+                <p id="fileError" class="field-error" role="alert" style="display: none"></p>
+              </div>
+              <p id="selectedFile" class="selected-file">No file selected</p>
+              <div class="progress-container" id="progressContainer" role="status" aria-live="polite">
+                <span id="divOutput" class="upload-status"></span>
+                <div class="progress-track" role="progressbar" aria-label="Video upload progress" aria-valuemin="0" aria-valuemax="100">
+                  <div class="progress-bar" id="progressBar"></div>
+                </div>
+              </div>
+              <button id="uploadVideoButton" class="primaryButton" type="submit">Start upload</button>
+            </form>
 
-          <div id="divOutput" class="upload-status special-blue"></div>
-
-          <br />
-          <button id="uploadVideoButton" class="primaryButton" type="submit">Submit</button>
-
-          <div id="divOutput"></div>
-        </form>
-      </section>
-    </main>
-    <script src="../static/toast.js"></script>
-    <script src="../static/sse-client.js" defer></script>
-    <script src="../static/index.js" defer></script>
-    <script src="../static/upload.js" defer></script>
-    <script src="../static/script.js" defer></script>
+            <aside class="upload-tips">
+              <h2>A few helpful notes</h2>
+              <p>Make this video easy to find later.</p>
+              <ul>
+                <li>A clear, specific title helps.</li>
+                <li>Add a short description for context.</li>
+                <li>Your video appears in the library after processing.</li>
+              </ul>
+            </aside>
+          </div>
+        </main>
+      </div>
+    </div>
+    <script src="/static/toast.js"></script>
+    <script src="/static/sse-client.js" defer></script>
+    <script src="/static/index.js" defer></script>
+    <script src="/static/upload.js" defer></script>
+    <script src="/static/script.js" defer></script>
   </body>
 </html>
