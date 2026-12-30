@@ -28,3 +28,7 @@ func Manifest(videoID string) string {
 func Thumbnail(videoID string) string {
 	return path.Join(ThumbnailsFolder, videoID+".png")
 }
+
+func CustomThumbnail(videoID string) string {
+	return path.Join(ThumbnailsFolder, videoID+"-custom")
+}

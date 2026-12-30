@@ -2,14 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@200&family=Megrim&family=Mystery+Quest&display=swap"
-      rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-4" />
+    <script src="/static/theme.js?v=3" defer></script>
     <script>
       window.ENV = {
         API_URL:
@@ -17,77 +18,44 @@
             ? "http://127.0.0.1:8000"
             : window.location.hostname === "localhost"
             ? "http://localhost:8000"
-            : `https://${window.location.hostname}`,
+            : "https://" + window.location.hostname,
       };
     </script>
-    <link
-      rel="apple-touch-icon"
-      sizes="180x180"
-      href="../static/logo/apple-touch-icon.png"
-    />
-    <link
-      rel="icon"
-      type="image/png"
-      sizes="32x32"
-      href="../static/logo/favicon-32x32.png"
-    />
-    <link
-      rel="icon"
-      type="image/png"
-      sizes="16x16"
-      href="../static/logo/favicon-16x16.png"
-    />
-    <link rel="stylesheet" href="../static/style.css" />
-    <title>Dekho: Login page</title>
+    <title>Sign in · Dekho</title>
   </head>
-
   <body>
-    <header>
-      <a href="/">
-        <div>
-          <img src="../static/logo/dekho_logo.svg" alt="D" class="logo" />
-        </div>
+    <header class="site-header">
+      <a class="brand-logo" href="/" aria-label="Dekho home">
+        <img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" />
       </a>
-      <nav>
-        <ul>
-          <li><a class="special-blue" href="/register">Register</a></li>
-        </ul>
+      <nav class="site-nav" aria-label="Account navigation">
+        <a class="text-link" href="/register">Create account</a>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button>
       </nav>
     </header>
-    <main>
-      <h1 class="page-title special-red">Login</h1>
-      <section id="form-section">
-        <form id="login-form">
-          <label for="email">Email</label>
-          <input
-            id="email"
-            type="email"
-            name="email"
-            placeholder="tomriddle@hogwarts.com"
-            required
-          />
-          <br />
-          <p id="emailError" class="special-red" style="display: none"></p>
-          <br />
-          <label for="password">Password</label>
-          <input
-            id="password"
-            type="password"
-            name="password"
-            placeholder="Password"
-            required
-          />
-          <br />
-          <p id="passwordError" class="special-red" style="display: none"></p>
 
-          <br />
-          <button id="loginButton" class="primaryButton" type="submit">
-            Login
-          </button>
-          <div id="divOutput"></div>
+    <main class="auth-page">
+      <section class="auth-card" aria-labelledby="login-heading">
+        <p class="eyebrow">Welcome back</p>
+        <h1 id="login-heading">Sign in to Dekho</h1>
+        <p class="auth-description">Your videos are right where you left them.</p>
+        <form id="login-form" class="auth-form">
+          <div class="form-field">
+            <label for="email">Email address</label>
+            <input id="email" type="email" name="email" placeholder="you@example.com" autocomplete="email" required />
+            <p id="emailError" class="field-error" role="alert" style="display: none"></p>
+          </div>
+          <div class="form-field">
+            <label for="password">Password</label>
+            <input id="password" type="password" name="password" placeholder="Enter your password" autocomplete="current-password" required />
+            <p id="passwordError" class="field-error" role="alert" style="display: none"></p>
+          </div>
+          <button id="loginButton" class="primaryButton auth-submit" type="submit">Sign in</button>
+          <p id="divOutput" class="form-output" role="status" aria-live="polite"></p>
         </form>
+        <p class="auth-switch">New to Dekho?<a href="/register">Create an account</a></p>
       </section>
     </main>
-    <script src="../static/login.js"></script>
+    <script src="/static/login.js"></script>
   </body>
 </html>

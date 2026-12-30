@@ -2,15 +2,15 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@200&family=Megrim&family=Mystery+Quest&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="../static/style.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-4" />
+    <script src="/static/theme.js?v=3" defer></script>
     <script>
       window.ENV = {
         API_URL:
@@ -18,38 +18,51 @@
             ? "http://127.0.0.1:8000"
             : window.location.hostname === "localhost"
             ? "http://localhost:8000"
-            : `https://${window.location.hostname}`,
+            : "https://" + window.location.hostname,
       };
     </script>
-    <link rel="apple-touch-icon" sizes="180x180" href="../static/logo/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" sizes="32x32" href="../static/logo/favicon-32x32.png" />
-    <link rel="icon" type="image/png" sizes="16x16" href="../static/logo/favicon-16x16.png" />
-    <title class="watch-title">Dekho: Watch Page</title>
+    <title>Watch video · Dekho</title>
   </head>
   <body>
-    <header>
-      <a href="/">
-        <div>
-          <img src="../static/logo/dekho_logo.svg" alt="D" class="logo" />
+    <div class="app-shell">
+      <aside class="app-sidebar">
+        <a class="brand-logo" href="/" aria-label="Dekho home">
+          <img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" />
+        </a>
+        <p class="sidebar-label">YOUR SPACE</p>
+        <nav class="sidebar-nav" aria-label="Library navigation">
+          <a class="sidebar-link active" href="/list" aria-current="page">Videos</a>
+          <a class="sidebar-link" href="/upload">Upload</a>
+        </nav>
+        <div class="sidebar-footer">
+          <span class="account-avatar" aria-hidden="true">D</span>
+          <span class="account-copy"><strong>Your account</strong><span>Personal library</span></span>
         </div>
-      </a>
-      <nav>
-        <ul>
-          <li><a class="special-blue" href="/upload">Upload</a></li>
-          <li><a class="special-blue" href="/list">Videos</a></li>
-          <li><a class="special-red logout" onclick="logout()">Logout</a></li>
-        </ul>
-      </nav>
-    </header>
-    <main>
-      <h1 class="page-title special-blue">View Video</h1>
-      <video id="video" autoplay="true" muted="muted" controls width="500"></video>
-      <h2 id="video_title"></h2>
-      <p id="video_description"></p>
-    </main>
-    <script src="../static/index.js"></script>
-    <script src="../static/script.js"></script>
+      </aside>
+      <div class="app-workspace">
+        <header class="app-topbar">
+          <div class="topbar-account"><a class="text-link" href="/list">Back to videos</a></div>
+          <button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button>
+        </header>
+        <main class="workspace-content">
+          <div class="watch-player-wrap">
+            <video id="video" class="video-player" autoplay muted controls playsinline></video>
+          </div>
+          <section class="watch-details" aria-labelledby="video_title">
+            <div class="watch-copy">
+              <h1 id="video_title"></h1>
+              <p id="video_description"></p>
+            </div>
+            <div class="watch-actions">
+              <a class="button button-secondary" href="/list">Back to library</a>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/static/index.js"></script>
+    <script src="/static/script.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
-    <script src="../static/watch.js"></script>
+    <script src="/static/watch.js"></script>
   </body>
 </html>

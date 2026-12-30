@@ -5,375 +5,71 @@ class VideoItem extends HTMLElement {
     const style = document.createElement("style");
 
     style.textContent = `
-          :host(.list-mode-item) .video-item {
-              display: flex;
-              align-items: center;
-              justify-content: space-between;
-              width: 100%;
-              background: #262626;
-              margin: 6px;
-              padding: 12px;
-              border-radius: 12px;
-          }
-           :host(.list-mode-item) .thumbnail-container {
-              width: 200px;
-              height: 120px;
-              flex-shrink: 0;
-              border-radius: 12px;
-          }
-          :host(.list-mode-item) .content {
-              flex-grow: 1;
-              text-align: left;
-              padding: 0 1rem;
-              overflow: hidden;
-          }
-          :host(.list-mode-item) .actions {
-              margin-left: auto;
-              padding: 1em;
-              flex-shrink: 0;
-          }
-
-          :host(.grid-mode-item) .video-item {
-              display: flex;
-              flex-direction: column;
-              align-items: stretch;
-              height: 100%;
-              overflow: hidden;
-              background-color: #262626;
-              border-radius: 8px;
-          }
-          :host(.grid-mode-item) .thumbnail-container {
-              width: 100%;
-              aspect-ratio: 16 / 9;
-              height: auto;
-              width: auto;
-              flex-shrink: 0;
-              border-radius: 8px 8px 0 0;
-          }
-           :host(.grid-mode-item) .thumbnail-container img {
-                object-fit: cover;
-                border-radius: 8px 8px 0 0;
-           }
-          :host(.grid-mode-item) .content {
-              padding: 0.75rem 0.75rem 0.5rem 0.75rem;
-              overflow: hidden;
-              flex-grow: 1;
-              display: flex;
-              flex-direction: column;
-          }
-           :host(.grid-mode-item) .content .name {
-               white-space: nowrap;
-               overflow: hidden;
-               text-overflow: ellipsis;
-               margin-bottom: 0.25rem;
-               font-size: 1.0em;
-           }
-           :host(.grid-mode-item) .content .description {
-               font-size: 0.85em;
-               color: #ccc;
-               display: -webkit-box;
-               -webkit-line-clamp: 2;
-               -webkit-box-orient: vertical;
-               overflow: hidden;
-               text-overflow: ellipsis;
-               line-height: 1.3;
-               margin-bottom: 0.5rem;
-               flex-grow: 1;
-           }
-          :host(.grid-mode-item) .actions {
-              padding: 0rem 0.75rem 0.75rem 0.75rem;
-              display: flex;
-              justify-content: flex-end;
-              margin-top: auto;
-              flex-shrink: 0;
-          }
-           :host(.grid-mode-item) .action-button {
-               padding: 0.4rem 0.6rem;
-               font-size: 0.6em;
-           }
-
-          .video-item {
-              color: white;
-              cursor: pointer;
-              position: relative;
-              transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
-          }
-          .video-item:hover {
-               transform: translateY(-3px);
-               box-shadow: 0 5px 15px rgba(0,0,0,0.4);
-          }
-
-          .thumbnail-container {
-              position: relative;
-              overflow: hidden;
-              background-color: #1a1a1a;
-          }
-
-          .thumbnail-container img {
-              display: block;
-              width: 100%;
-              height: 100%;
-          }
-
-          .content .name {
-              margin: 0 0 0.25rem 0;
-              font-size: 1.1em;
-              font-weight: 600;
-              color: #ffffff;
-          }
-          .content .description {
-              margin: 0;
-              font-size: 0.9em;
-              color: #b3b3b3;
-              line-height: 1.4;
-          }
-
-          .actions {
-              display: flex;
-              gap: 0.5rem;
-          }
-
-          .action-button {
-              padding: 0.5rem 0.75rem;
-              border-radius: 4px;
-              text-decoration: none;
-              color: white;
-              font-weight: 500;
-              cursor: pointer;
-              border: none;
-              background-color: #3f3f3f;
-              transition: background-color 0.2s ease;
-          }
-           .action-button:hover {
-                background-color: #555;
-           }
-
-          .action-button.delete-modal,
-          .action-button.delete {
-              background-color: #d9534f;
-              border-color: #d43f3a;
-          }
-          .action-button.delete-modal:hover,
-          .action-button.delete:hover {
-              background-color: #c9302c;
-              border-color: #ac2925;
-          }
-
-          .delete-modal, .delete {
-              background-color: #ff4444;
-          }
-
-          .update-modal, .update {
-              background-color: #a0a0ff;;
-          }
-
-          .thumbnail-container {
-              position: relative; /* Added for overlay positioning */
-              width: 200px;
-              height: 150px;
-              overflow: hidden;
-          }
-
-          .thumbnail-container img {
-              width: 100%;
-              height: 100%;
-              object-fit: content;
-          }
-
-          .video-item .thumbnail-container::before {
-              content: '';
-              position: absolute;
-              top: 0;
-              left: 0;
-              width: 100%;
-              height: 100%;
-              background-color: rgba(0, 0, 0, 0);
-              transition: background-color 0.3s ease;
-              pointer-events: none;
-              border-radius: inherit;
-          }
-          .video-item:hover .thumbnail-container::before {
-              background-color: rgba(0, 0, 0, 0.4);
-          }
-
-          .play-button {
-              position: absolute;
-              top: 50%;
-              left: 50%;
-              transform: translate(-50%, -50%) scale(0.7);
-              opacity: 0;
-              transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-              border: none;
-              background: rgba(0, 0, 0, 0.6);
-              border-radius: 50%;
-              width: 55px;
-              height: 55px;
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              cursor: pointer;
-              pointer-events: none;
-              box-shadow: 0 2px 5px rgba(0,0,0,0.3);
-          }
-          .play-button::before {
-              content: '▶';
-              color: white;
-              font-size: 22px;
-              margin-left: 4px;
-          }
-          .video-item:hover .play-button {
-              opacity: 1;
-              transform: translate(-50%, -50%) scale(1);
-          }
-
-          #title {
-            width: 400px;
-            padding: 10px;
-            border-radius: 5px;
-            border: none;
-            outline: none;
-          }
-          
-          #description {
-            width: 400px;
-            height: 70px;
-            padding: 10px;
-            border-radius: 5px;
-            border: none;
-            outline: none;
-          }
-
-          .special-red {
-            color: #ff8e8e;
-          }
-
-          .special-blue {
-            color: #a0a0ff;
-          }
-          .modal {
-              position: fixed;
-              top: 0;
-              left: 0;
-              width: 100%;
-              height: 100%;
-              background-color: rgba(0, 0, 0, 0.75);
-              z-index: 1000;
-              display: flex;
-              justify-content: center;
-              align-items: center;
-              opacity: 0;
-              transition: opacity 0.2s ease-in-out;
-              pointer-events: none;
-          }
-          .modal[style*="display: flex"] {
-              opacity: 1;
-              pointer-events: auto;
-          }
-
-          .modal-content {
-              background-color: #2b2b2b;
-              padding: 2rem;
-              border-radius: 8px;
-              text-align: left;
-              color: #eee;
-              max-width: 420px;
-              width: 90%;
-              box-shadow: 0 5px 15px rgba(0,0,0,0.5);
-              transform: scale(0.95);
-              transition: transform 0.2s ease-in-out;
-          }
-          .modal[style*="display: flex"] .modal-content {
-              transform: scale(1);
-          }
-
-          .modal input, .modal textarea, .modal label {
-              font-size: 1.125em;
-              border-radius: 5px;
-              outline: none;
-              border: none;
-              padding: 0.25em;
-              margin: 0.125em;
-              width: 100%;
-          }
-
-          .modal-actions {
-              display: flex;
-              justify-content: center;
-              gap: 1rem;
-              margin-top: 1.5rem;
-          }
-           .modal-content p {
-               margin-bottom: 0.5rem;
-               color: #ccc;
-           }
-           .modal-content .name {
-                font-weight: bold;
-                margin: 0.5rem 0 1rem 0;
-                color: white;
-                word-break: break-all;
-                background-color: #3f3f3f;
-                padding: 0.5rem;
-                border-radius: 4px;
-                text-align: center;
-           }
-
-           .action-button.cancel {
-               background-color: #6c757d;
-               border-color: #6c757d;
-           }
-            .action-button.cancel:hover {
-               background-color: #5a6268;
-               border-color: #545b62;
-           }
-
-          /* New styles for status display */
-          .status-message {
-            font-size: 0.9em;
-            margin-top: 0.5rem;
-            text-align: center;
-            padding: 0.5rem;
-            border-radius: 4px;
-            white-space: nowrap; /* Prevent wrapping for the message */
-            overflow: hidden;
-            text-overflow: ellipsis;
-          }
-
-          .status-failed {
-            color: #ff4444;
-          }
-
-          .status-processing {
-            color: #ffcc00;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-
-          .loader {
-            border: 3px solid #f3f3f3;
-            border-top: 3px solid #ffcc00;
-            border-radius: 50%;
-            width: 14px;
-            height: 14px;
-            animation: spin 1s linear infinite;
-            margin-left: 8px;
-          }
-
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
-          /* Adjustments for status message in list and grid view */
-          :host(.list-mode-item) .content .status-message {
-            text-align: left;
-            margin-left: 0;
-          }
-
-          :host(.grid-mode-item) .content .status-message {
-            margin-top: auto; /* Push to bottom in grid view */
-            margin-bottom: 0.25rem;
-          }
-      `;
+      *,*::before,*::after { box-sizing:border-box; }
+      :host { display:block; min-width:0; font-family:Manrope, sans-serif; }
+      :host(.list-mode-item) .video-item { display:flex; align-items:center; gap:18px; padding:12px; border:1px solid #e7e9e5; border-radius:14px; background:var(--color-surface, #f5f6f4); }
+      :host(.list-mode-item) .thumbnail-container { width:178px; height:100px; flex:0 0 auto; border-radius:9px; }
+      :host(.list-mode-item) .content { flex:1; min-width:0; }
+      :host(.list-mode-item) .actions { margin-left:auto; }
+      :host(.grid-mode-item) .video-item { display:flex; flex-direction:column; height:100%; overflow:hidden; border:1px solid #e7e9e5; border-radius:14px; background:var(--color-surface, #f5f6f4); }
+      :host(.grid-mode-item) .thumbnail-container { width:100%; height:auto; aspect-ratio:16/9; border-radius:13px 13px 0 0; }
+      :host(.grid-mode-item) .content { padding:14px 15px 6px; display:flex; flex-direction:column; flex:1; min-width:0; }
+      :host(.grid-mode-item) .actions { padding:8px 15px 14px; justify-content:flex-start; }
+      :host(.grid-mode-item) .action-button { padding:7px 10px; font-size:12px; }
+      .video-item { color:#202420; cursor:pointer; position:relative; transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease; }
+      .video-item:hover { transform:translateY(-2px); border-color:#d6dad4 !important; box-shadow:0 8px 22px rgba(28,36,28,.07); }
+      .thumbnail-container { position:relative; overflow:hidden; background:#ecefeb; }
+      .thumbnail-container img { display:block; width:100%; height:100%; object-fit:cover; }
+      .content .name { margin:0 0 5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:14px; font-weight:700; color:#202420; }
+      .content .description { margin:0; color:#777f78; font-size:12px; line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+      .actions { display:flex; gap:7px; flex-shrink:0; }
+      .action-button { padding:8px 11px; border:1px solid #e5e8e3; border-radius:8px; background:var(--color-surface, #f5f6f4); color:#454b45; font-size:12px; font-weight:650; cursor:pointer; }
+      .action-button:hover { background:#f5f6f4; }
+      .action-button.delete-modal,.action-button.delete { background:var(--color-surface, #f5f6f4); color:#bf4c42; border-color:#f0d9d5; }
+      .action-button.delete-modal:hover,.action-button.delete:hover { background:#fff3f1; }
+      .action-button.update { background:#566473; color:#fff; border-color:#566473; }
+      .action-button.update:hover { background:#46535f; }
+      .thumbnail-container::before { content:""; position:absolute; inset:0; background:rgba(22,27,22,.12); opacity:0; transition:opacity .18s ease; pointer-events:none; }
+      .video-item:hover .thumbnail-container::before { opacity:1; }
+      .play-button { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(.92); opacity:0; transition:opacity .18s ease,transform .18s ease; border:0; background:var(--color-surface, #f5f6f4); border-radius:50%; width:44px; height:44px; box-shadow:0 3px 12px rgba(0,0,0,.16); cursor:pointer; pointer-events:none; }
+      .play-button::before { content:"▶"; color:#566473; font-size:16px; margin-left:3px; }
+      .video-item:hover .play-button { opacity:1; transform:translate(-50%,-50%) scale(1); }
+      #title,#description { display:block; width:100%; padding:11px 12px; border:1px solid #dfe3dd; border-radius:9px; outline:none; background:var(--color-surface, #f5f6f4); color:#202420; font:inherit; }
+      #description { min-height:92px; resize:vertical; }
+      .edit-form { display:grid; gap:18px; }
+      .edit-field { display:grid; gap:6px; }
+      .edit-field label { color:inherit; font-size:13px; font-weight:700; }
+      .edit-form .modal-actions { margin-top:2px; }
+      .special-red { color:#bd493f; font-size:12px; }
+      .modal { position:fixed; inset:0; z-index:1000; display:flex; justify-content:center; align-items:center; padding:20px; background:rgba(25,29,25,.38); opacity:0; transition:opacity .2s ease; pointer-events:none; backdrop-filter:blur(3px); }
+      .modal[style*="display: flex"] { opacity:1; pointer-events:auto; }
+      .modal-content { width:min(440px,100%); padding:26px; border:1px solid #e7e9e5; border-radius:16px; background:var(--color-surface, #f5f6f4); color:#202420; box-shadow:0 20px 60px rgba(20,25,20,.18); transform:translateY(5px); transition:transform .2s ease; }
+      .modal[style*="display: flex"] .modal-content { transform:translateY(0); }
+      .modal-content p { color:#737a74; margin:0 0 10px; }
+      .modal-content .name { color:#202420; margin:0; padding:12px; border-radius:9px; background:#f5f6f4; word-break:break-word; }
+      .modal-actions { display:flex; justify-content:flex-end; gap:8px; margin-top:20px; }
+      .action-button.cancel { background:#f3f4f2; border-color:#f3f4f2; }
+      .status-message { margin-top:8px; padding:6px 9px; border-radius:7px; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:#737a74; background:#f2f3f1; }
+      .status-failed { color:#b64034; background:#fff1ee; }
+      .status-processing { display:flex; align-items:center; color:#9b6c18; background:#fff7e8; }
+      .loader { width:13px; height:13px; margin-left:7px; border:2px solid #ead9b8; border-top-color:#ba8529; border-radius:50%; animation:spin .9s linear infinite; }
+      @keyframes spin { to { transform:rotate(360deg); } }
+      :host-context([data-theme="dark"]) .video-item { border-color:#303832 !important; background:#1b1f1c; color:#eff2ee; }
+      :host-context([data-theme="dark"]) .video-item:hover { border-color:#465048 !important; }
+      :host-context([data-theme="dark"]) .thumbnail-container { background:#252a26; }
+      :host-context([data-theme="dark"]) .content .name { color:#eff2ee; }
+      :host-context([data-theme="dark"]) .content .description { color:#aab2aa; }
+      :host-context([data-theme="dark"]) .action-button { border-color:#39413a; background:#242a25; color:#dce2dc; }
+      :host-context([data-theme="dark"]) .action-button:hover { background:#303832; }
+      :host-context([data-theme="dark"]) .action-button.delete-modal, :host-context([data-theme="dark"]) .action-button.delete { border-color:#603c37; background:#342320; color:#ff9185; }
+      :host-context([data-theme="dark"]) .modal-content { border-color:#39413a; background:#1b1f1c; color:#eff2ee; }
+      :host-context([data-theme="dark"]) .modal-content .name { background:#252a26; color:#eff2ee; }
+      :host-context([data-theme="dark"]) .status-message { background:#252a26; color:#b0b8b0; }
+      :host-context([data-theme="dark"]) .status-failed { background:#382520; color:#ff9185; }
+      :host-context([data-theme="dark"]) .status-processing { background:#342e20; color:#e6bd6f; }
+      @media(max-width:580px) { :host(.list-mode-item) .video-item { flex-wrap:wrap; } :host(.list-mode-item) .thumbnail-container { width:112px; height:68px; } :host(.list-mode-item) .actions { width:100%; margin:0; } }
+      @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; transition-duration:.01ms !important; } }
+    `;
 
     const template = document.createElement("template");
 
@@ -413,46 +109,30 @@ class VideoItem extends HTMLElement {
 
     const updateModalTemplate = document.createElement("template");
     updateModalTemplate.innerHTML = `
-      <div class="modal" id="updateModal">
+      <div class="modal" id="updateModal" style="display: none;">
           <div class="modal-content">
-              <section id="form-section">
-                <form id="file-form">
+              <form id="file-form" class="edit-form">
+                <div class="edit-field">
                   <label for="title">Title</label>
-                  <br />
-                  <input
-                    id="title"
-                    type="text"
-                    name="title"
-                    required
-                  />
-
+                  <input id="title" type="text" name="title" required />
                   <span id="titleError" class="special-red" style="display: none"></span>
-
-                  <br />
-                  <br />
-
-                  <label class="block" for="description">Description</label>
-                  <br />
-                  <textarea
-                    id="description"
-                    type="text"
-                    name="description"
-                    required
-                  ></textarea>
-
-                  <span
-                    id="descriptionError"
-                    class="special-red"
-                    style="display: none"
-                  ></span>
-
-                  <br />
+                </div>
+                <div class="edit-field">
+                  <label for="description">Description</label>
+                  <textarea id="description" name="description" required></textarea>
+                  <span id="descriptionError" class="special-red" style="display: none"></span>
+                </div>
+                <div class="edit-field">
+                  <label for="thumbnail">Custom thumbnail <span class="optional-label">(optional)</span></label>
+                  <input id="thumbnail" type="file" accept="image/png,image/jpeg,image/webp" />
+                  <span class="thumbnail-help">Choose a PNG, JPEG, or WebP image up to 5 MB.</span>
+                  <span id="thumbnailError" class="special-red" style="display: none"></span>
+                </div>
                   <div class="modal-actions">
                     <button type="button" class="action-button cancel">Cancel</button>
                     <button type="submit" class="action-button update">Save</button>
                   </div>
-                </form>
-              </section>
+              </form>
           </div>
       </div>
   `;
@@ -503,6 +183,8 @@ class VideoItem extends HTMLElement {
         const description = this.getAttribute("description");
         const descriptionElement = this.updateModalElement.querySelector("#description");
         descriptionElement.value = description;
+        this.updateModalElement.querySelector("#thumbnail").value = "";
+        this.updateModalElement.querySelector("#thumbnailError").style.display = "none";
         this.updateModalElement.style.display = "flex";
       });
     }
@@ -641,6 +323,8 @@ class VideoItem extends HTMLElement {
     const descriptionElement = this.shadowRoot.getElementById("description");
     const titleError = this.shadowRoot.getElementById("titleError");
     const descriptionError = this.shadowRoot.getElementById("descriptionError");
+    const thumbnailElement = this.shadowRoot.getElementById("thumbnail");
+    const thumbnailError = this.shadowRoot.getElementById("thumbnailError");
 
     const title = titleElement.value;
     const description = descriptionElement.value;
@@ -658,20 +342,26 @@ class VideoItem extends HTMLElement {
       return;
     }
 
+    const thumbnail = thumbnailElement.files[0];
+    if (thumbnail && (!( ["image/png", "image/jpeg", "image/webp"].includes(thumbnail.type)) || thumbnail.size > 5 * 1024 * 1024)) {
+      thumbnailError.textContent = "Choose a PNG, JPEG, or WebP image up to 5 MB.";
+      thumbnailError.style.display = "block";
+      return;
+    }
+
     updateButton.textContent = "Saving...";
 
-    const changes = {
-      title,
-      description,
-    };
+    const changes = new FormData();
+    changes.append("title", title);
+    changes.append("description", description);
+    if (thumbnail) changes.append("thumbnail", thumbnail);
 
     fetch(`${window.ENV.API_URL}/video/${videoId}`, {
       method: "PATCH",
       headers: {
         Accept: "application/json",
-        "Content-Type": "application/json",
       },
-      body: JSON.stringify(changes),
+      body: changes,
     })
       .then((response) => {
         if (response.ok) {
@@ -695,7 +385,13 @@ class VideoItem extends HTMLElement {
     if (name === "thumbnail") {
       const element = this.shadow.querySelector(".thumbnail");
       if (element) {
-        element.src = newValue && newValue.startsWith("/") ? `${window.ENV.API_URL}${newValue}` : newValue || "";
+        const fallback = `${window.ENV.API_URL}/static/logo/android-chrome-192x192.png`;
+        const thumbnailURL = newValue ? (newValue.startsWith("/") ? `${window.ENV.API_URL}${newValue}` : newValue) : fallback;
+        element.onerror = () => {
+          element.onerror = null;
+          element.src = fallback;
+        };
+        element.src = thumbnailURL;
       }
     } else if (name === "name") {
       const element = this.shadow.querySelector(".content .name");

@@ -1,9 +1,12 @@
 package controllers
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
+	"io"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"video-streaming-server/config"
 	"video-streaming-server/shared/logger"
@@ -87,7 +90,7 @@ func GetVideos(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			return
 		}
 
-		thumbValue := "../static/logo/android-chrome-192x192.png"
+		thumbValue := "/static/logo/android-chrome-192x192.png"
 		if thumbnail.Valid && thumbnail.String != "" {
 			thumbValue = thumbnail.String
 		}
@@ -279,18 +282,22 @@ func TSFileHandler(w http.ResponseWriter, r *http.Request) {
 func ThumbnailHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	path := strings.TrimSuffix(r.URL.Path, "/")
 	videoID := strings.TrimSuffix(strings.TrimPrefix(path, "/video/"), "/thumbnail")
-	var exists bool
-	err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM videos WHERE video_id=$1 AND delete_flag=0)`, videoID).Scan(&exists)
+	var custom bool
+	err := db.QueryRow(`SELECT thumbnail_custom FROM videos WHERE video_id=$1 AND delete_flag=0`, videoID).Scan(&custom)
+	if err == sql.ErrNoRows {
+		utils.SendError(w, http.StatusNotFound, "Thumbnail not found")
+		return
+	}
 	if err != nil {
 		logger.Log.Error("failed to look up video for thumbnail", "video_id", videoID, "error", err)
 		utils.SendError(w, http.StatusInternalServerError, "Unable to retrieve thumbnail")
 		return
 	}
-	if !exists {
-		utils.SendError(w, http.StatusNotFound, "Thumbnail not found")
-		return
+	key := storagekeys.Thumbnail(videoID)
+	if custom {
+		key = storagekeys.CustomThumbnail(videoID)
 	}
-	thumbnailURL, err := storage.PresignGet(r.Context(), config.AppConfig.AppwriteBucketID, storagekeys.Thumbnail(videoID))
+	thumbnailURL, err := storage.PresignGet(r.Context(), config.AppConfig.AppwriteBucketID, key)
 	if err != nil {
 		logger.Log.Error("failed to presign thumbnail", "video_id", videoID, "error", err)
 		utils.SendError(w, http.StatusInternalServerError, "Unable to retrieve thumbnail")
@@ -298,6 +305,19 @@ func ThumbnailHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.Redirect(w, r, thumbnailURL, http.StatusFound)
+}
+
+func allowedThumbnailExtension(extension, contentType string) bool {
+	switch strings.ToLower(extension) {
+	case ".png":
+		return contentType == "image/png"
+	case ".jpg", ".jpeg":
+		return contentType == "image/jpeg"
+	case ".webp":
+		return contentType == "image/webp"
+	default:
+		return false
+	}
 }
 
 // @desc Update Video Details
@@ -317,11 +337,46 @@ func UpdateHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 
 	var reqBody types.UpdateRequest
-	err = json.NewDecoder(r.Body).Decode(&reqBody)
+	var thumbnailBytes []byte
+	var thumbnailType string
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, 6<<20)
+		if err = r.ParseMultipartForm(6 << 20); err == nil {
+			reqBody.Title, reqBody.Description = r.FormValue("title"), r.FormValue("description")
+			if file, header, fileErr := r.FormFile("thumbnail"); fileErr == nil {
+				defer file.Close()
+				if header.Size > 5<<20 {
+					utils.SendError(w, http.StatusRequestEntityTooLarge, "Thumbnail must be 5 MB or smaller")
+					return
+				}
+				thumbnailBytes, err = io.ReadAll(io.LimitReader(file, (5<<20)+1))
+				if err != nil || len(thumbnailBytes) > 5<<20 {
+					utils.SendError(w, http.StatusBadRequest, "Unable to read thumbnail image")
+					return
+				}
+				thumbnailType = http.DetectContentType(thumbnailBytes)
+				if !validThumbnailType(thumbnailType) || !allowedThumbnailExtension(filepath.Ext(header.Filename), thumbnailType) {
+					utils.SendError(w, http.StatusBadRequest, "Choose a PNG, JPEG, or WebP image")
+					return
+				}
+			} else if fileErr != http.ErrMissingFile {
+				utils.SendError(w, http.StatusBadRequest, "Invalid thumbnail image")
+				return
+			}
+		}
+	} else {
+		err = json.NewDecoder(r.Body).Decode(&reqBody)
+	}
 	if err != nil {
-		logger.Log.Warn("failed to get user from request", "error", err)
-		utils.SendError(w, http.StatusUnauthorized, "Unauthorized")
+		utils.SendError(w, http.StatusBadRequest, "Invalid Request Body")
 		return
+	}
+	if len(thumbnailBytes) > 0 {
+		if err := storage.PutObject(r.Context(), config.AppConfig.AppwriteBucketID, storagekeys.CustomThumbnail(videoId), thumbnailType, bytes.NewReader(thumbnailBytes), int64(len(thumbnailBytes))); err != nil {
+			logger.Log.Error("failed to store custom thumbnail", "video_id", videoId, "error", err)
+			utils.SendError(w, http.StatusInternalServerError, "Unable to save thumbnail")
+			return
+		}
 	}
 
 	query, err := db.Prepare(`
@@ -329,7 +384,9 @@ func UpdateHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 			videos
 		SET
 			title=$1,
-			description=$2
+			description=$2,
+			thumbnail=CASE WHEN $5 THEN $6 ELSE thumbnail END,
+			thumbnail_custom=CASE WHEN $5 THEN TRUE ELSE thumbnail_custom END
 		WHERE
 			video_id=$3
 		AND
@@ -342,7 +399,7 @@ func UpdateHandler(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 		return
 	}
 
-	result, err := query.Exec(reqBody.Title, reqBody.Description, videoId, user.ID)
+	result, err := query.Exec(reqBody.Title, reqBody.Description, videoId, user.ID, len(thumbnailBytes) > 0, "/video/"+videoId+"/thumbnail")
 
 	if err != nil {
 		logger.Log.Error("failed to execute update query", "error", err)

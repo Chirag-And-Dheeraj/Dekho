@@ -9,6 +9,22 @@ const descriptionError = document.getElementById("descriptionError");
 const uploadVideoButton = document.getElementById("uploadVideoButton");
 const progressContainer = document.getElementById("progressContainer");
 const progressBar = document.getElementById("progressBar");
+const selectedFile = document.getElementById("selectedFile");
+const thumbnailInput = document.getElementById("thumbnail");
+const selectedThumbnail = document.getElementById("selectedThumbnail");
+const thumbnailError = document.getElementById("thumbnailError");
+
+video.addEventListener("change", () => {
+  const file = video.files[0];
+  selectedFile.textContent = file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : "No file selected";
+  fileError.style.display = "none";
+});
+
+thumbnailInput.addEventListener("change", () => {
+  const file = thumbnailInput.files[0];
+  selectedThumbnail.textContent = file ? `${file.name} · ${(file.size / (1024 * 1024)).toFixed(1)} MB` : "Generated from the video if left empty";
+  thumbnailError.style.display = "none";
+});
 
 let uploadInProgress = false;
 let uploadInProgressVideoID = null;
@@ -103,11 +119,17 @@ fileForm.addEventListener("submit", async (event) => {
   const title = titleElement.value.trim();
   const description = descriptionElement.value.trim();
   const file = video.files[0];
+  const thumbnail = thumbnailInput.files[0];
   const regex = /^[a-zA-Z0-9\s\-_',.!&():]+$/;
 
   if (!regex.test(title)) { titleError.textContent = "Invalid Title"; titleError.style.display = "block"; return; }
   if (!regex.test(description)) { descriptionError.textContent = "Invalid Description"; descriptionError.style.display = "block"; return; }
   if (!file) { fileError.textContent = "Please select a file"; fileError.style.display = "block"; return; }
+  if (thumbnail && (! ["image/png", "image/jpeg", "image/webp"].includes(thumbnail.type) || thumbnail.size > 5 * 1024 * 1024)) {
+    thumbnailError.textContent = "Choose a PNG, JPEG, or WebP image up to 5 MB.";
+    thumbnailError.style.display = "block";
+    return;
+  }
   if (!checkFileType(file)) return;
   const sizeLimit = Number(localStorage.getItem("FILE_SIZE_LIMIT"));
   if (sizeLimit && file.size > sizeLimit) {
@@ -130,14 +152,18 @@ fileForm.addEventListener("submit", async (event) => {
     const createResponse = await fetch(`${window.ENV.API_URL}/video/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ title, description, file_name: file.name, file_size: file.size, content_type: file.type }),
+      body: JSON.stringify({ title, description, file_name: file.name, file_size: file.size, content_type: file.type, thumbnail_content_type: thumbnail ? thumbnail.type : "", thumbnail_file_size: thumbnail ? thumbnail.size : 0 }),
     });
     if (!createResponse.ok) {
       const message = await responseError(createResponse, "Unable to start upload");
       throw new Error(/size exceeds|too large/i.test(message) ? "File too large." : message);
     }
-    const { video_id: videoID, part_size: partSize, parts } = await createResponse.json();
+    const { video_id: videoID, part_size: partSize, parts, thumbnail_upload_url: thumbnailUploadURL } = await createResponse.json();
     uploadInProgressVideoID = videoID;
+    if (thumbnail) {
+      const response = await fetch(thumbnailUploadURL, { method: "PUT", headers: { "Content-Type": thumbnail.type }, body: thumbnail });
+      if (!response.ok) throw new Error("Unable to upload thumbnail. Please try again.");
+    }
     await uploadMultipart(videoID, file, partSize, parts);
 
     progressBar.style.width = "100%";

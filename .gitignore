@@ -13,3 +13,4 @@ main
 !.vscode/tasks.json
 tmp/
 .gitpod.yml
+.agents/
