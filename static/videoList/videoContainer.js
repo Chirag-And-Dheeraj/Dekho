@@ -12,7 +12,7 @@ class VideoList extends HTMLElement {
       .toolbar { display:flex; justify-content:space-between; align-items:center; gap:16px; margin:0 0 24px; }
       .toolbar-start { display:flex; align-items:center; flex-wrap:wrap; gap:12px; }
       .filters, .view-controls { display:flex; align-items:center; gap:6px; }
-      .search { width:min(230px, 34vw); height:38px; border:1px solid #e7e9e5; border-radius:9px; padding:0 12px; color:#252924; background:white; font:inherit; font-size:13px; }
+      .search { width:min(230px, 34vw); height:38px; border:1px solid #e7e9e5; border-radius:9px; padding:0 12px; color:#252924; background:var(--color-surface, #f5f6f4); font:inherit; font-size:13px; }
       button { font:inherit; cursor:pointer; }
       .filter, .view-toggle-button { border:0; border-radius:8px; padding:9px 13px; background:transparent; color:#68706a; font-size:13px; font-weight:600; transition:background .16s ease,color .16s ease; }
       .filter:hover, .view-toggle-button:hover { background:#f0f1ee; color:#202420; }
@@ -21,7 +21,7 @@ class VideoList extends HTMLElement {
       .view-toggle-button { padding:7px 10px; }
       .video-items-container.grid-view { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px 20px; }
       .video-items-container.list-view { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
-      .loading, .error, .empty { grid-column:1/-1; color:#737a74; padding:56px 20px; text-align:center; background:#fff; border:1px solid #e9ebe7; border-radius:14px; }
+      .loading, .error, .empty { grid-column:1/-1; color:#737a74; padding:56px 20px; text-align:center; background:var(--color-surface, #f5f6f4); border:1px solid #e9ebe7; border-radius:14px; }
       .error { color:#b64034; }
       .empty strong { color:#252924; display:block; font-size:17px; margin-bottom:7px; }
       .empty p { margin:0 0 18px; font-size:14px; }

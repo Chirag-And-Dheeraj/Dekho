@@ -34,11 +34,13 @@ const (
 )
 
 type createUploadRequest struct {
-	Title       string `json:"title"`
-	Description string `json:"description"`
-	FileName    string `json:"file_name"`
-	FileSize    int64  `json:"file_size"`
-	ContentType string `json:"content_type"`
+	Title                string `json:"title"`
+	Description          string `json:"description"`
+	FileName             string `json:"file_name"`
+	FileSize             int64  `json:"file_size"`
+	ContentType          string `json:"content_type"`
+	ThumbnailContentType string `json:"thumbnail_content_type"`
+	ThumbnailFileSize    int64  `json:"thumbnail_file_size"`
 }
 
 type completeUploadRequest struct {
@@ -105,13 +107,34 @@ func CreateVideoUpload(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 	videoID := uuid.NewString()
 	key := storagekeys.RawFile(videoID, ext)
+	thumbnailURL, thumbnailUploadURL := "", ""
+	if input.ThumbnailContentType != "" {
+		if !validThumbnailType(input.ThumbnailContentType) {
+			utils.SendError(w, http.StatusBadRequest, "Unsupported thumbnail image type")
+			return
+		}
+		if input.ThumbnailFileSize <= 0 || input.ThumbnailFileSize > 5<<20 {
+			utils.SendError(w, http.StatusBadRequest, "Thumbnail must be 5 MB or smaller")
+			return
+		}
+		thumbnailUploadURL, err = storage.PresignPut(r.Context(), config.AppConfig.AppwriteBucketID, storagekeys.CustomThumbnail(videoID), input.ThumbnailContentType)
+		if err != nil {
+			logger.Log.Error("failed to presign custom thumbnail upload", "error", err)
+			utils.SendError(w, http.StatusInternalServerError, "Unable to prepare thumbnail upload")
+			return
+		}
+		thumbnailURL = "/video/" + videoID + "/thumbnail"
+	} else if input.ThumbnailFileSize != 0 {
+		utils.SendError(w, http.StatusBadRequest, "Invalid thumbnail size")
+		return
+	}
 	uploadID, err := storage.CreateMultipartUpload(r.Context(), config.AppConfig.AppwriteBucketID, key, input.ContentType)
 	if err != nil {
 		logger.Log.Error("failed to create multipart upload", "error", err)
 		utils.SendError(w, http.StatusInternalServerError, "Unable to prepare video upload")
 		return
 	}
-	_, err = db.Exec(`INSERT INTO videos (video_id,title,description,upload_initiate_time,status,delete_flag,user_id,source_file_key,source_file_size,source_upload_id,video_source) VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,$9,$10)`, videoID, input.Title, input.Description, time.Now(), types.UploadPending, user.ID, key, input.FileSize, uploadID, types.VideoSourceUploadForm)
+	_, err = db.Exec(`INSERT INTO videos (video_id,title,description,upload_initiate_time,status,delete_flag,user_id,source_file_key,source_file_size,source_upload_id,video_source,thumbnail,thumbnail_custom) VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,$9,$10,$11,$12)`, videoID, input.Title, input.Description, time.Now(), types.UploadPending, user.ID, key, input.FileSize, uploadID, types.VideoSourceUploadForm, nullableText(thumbnailURL), thumbnailURL != "")
 	if err != nil {
 		logger.Log.Error("failed to create video record", "error", err)
 		if client, clientErr := storage.NewS3Client(r.Context()); clientErr == nil {
@@ -146,7 +169,23 @@ func CreateVideoUpload(w http.ResponseWriter, r *http.Request, db *sql.DB) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
-	_ = json.NewEncoder(w).Encode(map[string]any{"video_id": videoID, "part_size": storage.MultipartPartSize, "parts": partURLs})
+	_ = json.NewEncoder(w).Encode(map[string]any{"video_id": videoID, "part_size": storage.MultipartPartSize, "parts": partURLs, "thumbnail_upload_url": thumbnailUploadURL})
+}
+
+func validThumbnailType(contentType string) bool {
+	switch contentType {
+	case "image/jpeg", "image/png", "image/webp":
+		return true
+	default:
+		return false
+	}
+}
+
+func nullableText(value string) any {
+	if value == "" {
+		return nil
+	}
+	return value
 }
 
 func AbortVideoUpload(w http.ResponseWriter, r *http.Request, db *sql.DB) {

@@ -93,6 +93,20 @@ func PresignGet(ctx context.Context, bucket, key string) (string, error) {
 	return request.URL, nil
 }
 
+func PresignPut(ctx context.Context, bucket, key, contentType string) (string, error) {
+	client, err := NewS3Client(ctx)
+	if err != nil {
+		return "", err
+	}
+	request, err := s3.NewPresignClient(client).PresignPutObject(ctx, &s3.PutObjectInput{
+		Bucket: aws.String(bucket), Key: aws.String(key), ContentType: aws.String(contentType),
+	}, func(options *s3.PresignOptions) { options.Expires = 2 * time.Hour })
+	if err != nil {
+		return "", fmt.Errorf("presign S3 upload: %w", err)
+	}
+	return request.URL, nil
+}
+
 func PutObject(ctx context.Context, bucket, key, contentType string, body io.Reader, size int64) error {
 	client, err := NewS3Client(ctx)
 	if err != nil {

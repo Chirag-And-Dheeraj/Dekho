@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="/static/logo/apple-touch-icon.png" />
     <link rel="icon" type="image/png" sizes="32x32" href="/static/logo/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/static/logo/favicon-16x16.png" />
-    <link rel="stylesheet" href="/static/style.css?v=redesign-3" />
+    <link rel="stylesheet" href="/static/style.css?v=redesign-4" />
     <script src="/static/theme.js?v=2"></script>
     <script>
       window.ENV = {
@@ -78,6 +78,12 @@
                 <p id="fileError" class="field-error" role="alert" style="display: none"></p>
               </div>
               <p id="selectedFile" class="selected-file">No file selected</p>
+              <div class="form-field">
+                <label for="thumbnail">Custom thumbnail <span class="optional-label">(optional)</span></label>
+                <input id="thumbnail" type="file" accept="image/png,image/jpeg,image/webp" />
+                <p id="selectedThumbnail" class="selected-file">Generated from the video if left empty</p>
+                <p id="thumbnailError" class="field-error" role="alert" style="display: none"></p>
+              </div>
               <div class="progress-container" id="progressContainer" role="status" aria-live="polite">
                 <span id="divOutput" class="upload-status"></span>
                 <div class="progress-track" role="progressbar" aria-label="Video upload progress" aria-valuemin="0" aria-valuemax="100">

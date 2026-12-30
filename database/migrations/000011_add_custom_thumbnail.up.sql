@@ -1,0 +1,2 @@
+ALTER TABLE videos
+    ADD COLUMN thumbnail_custom BOOLEAN NOT NULL DEFAULT FALSE;

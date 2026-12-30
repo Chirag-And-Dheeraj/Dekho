@@ -2,8 +2,8 @@
 
 :root {
   color-scheme: light;
-  --color-canvas: #f7f8f6;
-  --color-surface: #ffffff;
+  --color-canvas: #f4f5f3;
+  --color-surface: #f5f6f4;
   --color-subtle: #f0f2ef;
   --color-text: #191b19;
   --color-secondary: #676d67;
@@ -15,7 +15,7 @@
   --color-accent-tint: #edf0f3;
   --color-success: #31835b;
   --color-error: #c84b43;
-  --color-hover-surface: #fafbf9;
+  --color-hover-surface: #ecefeb;
   --color-accent-border: #aeb8c2;
   --radius-control: 12px;
   --radius-card: 18px;
@@ -701,7 +701,7 @@ textarea:focus-visible {
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: #fff;
+  background: var(--color-surface);
   color: var(--color-accent);
   font-size: 22px;
   font-weight: 600;
