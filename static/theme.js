@@ -23,18 +23,25 @@
   };
 
   applyTheme(theme);
-  document.addEventListener("DOMContentLoaded", () => {
+  const initializeThemeControls = () => {
     applyTheme(theme);
-    document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
-      button.addEventListener("click", () => {
-        const nextTheme = theme === "dark" ? "light" : "dark";
-        applyTheme(nextTheme);
-        try {
-          localStorage.setItem(storageKey, nextTheme);
-        } catch (_) {
-          // The selected theme still applies for this page.
-        }
-      });
-    });
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initializeThemeControls, { once: true });
+  } else {
+    initializeThemeControls();
+  }
+
+  // Delegation keeps the toggle working even if a client view inserts controls later.
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("[data-theme-toggle]")) return;
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    applyTheme(nextTheme);
+    try {
+      localStorage.setItem(storageKey, nextTheme);
+    } catch (_) {
+      // The selected theme still applies for this page.
+    }
   });
 })();
