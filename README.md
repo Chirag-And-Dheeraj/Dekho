@@ -76,7 +76,7 @@ Asynqmon is read-only and protected by HTTP Basic Auth (`ASYNQMON_USER` and `ASY
 - This command will create all the necessary folders and start the API server on `http://127.0.0.1:8000`. Redis must also be running; use `make start-redis` or start it through Docker Compose.
 - If you just want to run the server, run: `make start`
 - To start a worker locally, run: `make start-worker`.
-- If you just want to clean up, run: `make clean`
+- If you just want to clean up, run: `make clean`.
 
 ## Technologies Used
 
