@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/static/style.css?v=recording-1" />
+    <script src="/static/theme.js?v=3" defer></script>
+    <script>
+      window.ENV = { API_URL: window.location.hostname === "127.0.0.1" ? "http://127.0.0.1:8000" : window.location.hostname === "localhost" ? "http://localhost:8000" : "https://" + window.location.hostname };
+    </script>
+    <title>Record · Dekho</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="app-sidebar">
+        <a class="brand-logo" href="/" aria-label="Dekho home"><img src="/static/logo/dekho_logo.svg" alt="Dekho" data-theme-logo width="120" height="60" /></a>
+        <p class="sidebar-label">YOUR SPACE</p>
+        <nav class="sidebar-nav" aria-label="Library navigation">
+          <a class="sidebar-link" href="/list">Videos</a>
+          <a class="sidebar-link" href="/upload">Upload</a>
+        </nav>
+        <div class="sidebar-footer"><a class="record-sidebar-button" href="/record" aria-current="page"><span aria-hidden="true">●</span> Record</a></div>
+      </aside>
+      <div class="app-workspace">
+        <header class="app-topbar"><div class="topbar-account"><a class="text-link" href="/list">Back to videos</a></div><button class="theme-toggle" type="button" data-theme-toggle aria-pressed="false">☾ Dark mode</button></header>
+        <main class="workspace-content">
+          <div class="page-heading"><div><h1 id="record-heading">Make a recording</h1><p>Choose what to capture and where to send its audio.</p></div></div>
+          <section class="record-setup" id="record-setup">
+            <div class="record-mode-grid" role="group" aria-label="Recording mode">
+              <button class="record-mode-card" type="button" data-mode="screen"><span class="record-mode-icon">▣</span><strong>Record screen</strong><span>Capture a display or browser tab.</span></button>
+              <button class="record-mode-card" type="button" data-mode="camera"><span class="record-mode-icon">◉</span><strong>Camera</strong><span>Record yourself with your camera.</span></button>
+              <button class="record-mode-card" type="button" data-mode="screen_camera"><span class="record-mode-icon">▣◉</span><strong>Screen with camera</strong><span>Keep your screen primary with a movable camera overlay.</span></button>
+            </div>
+            <div class="record-options">
+              <div class="form-field"><label for="record-title">Recording title</label><input id="record-title" maxlength="180" /></div>
+              <fieldset class="audio-options"><legend>Audio sources</legend><label><input id="audio-microphone" type="checkbox" checked /> Microphone</label><label><input id="audio-system" type="checkbox" /> System audio <span class="optional-label">(when available)</span></label><p>Some browsers only offer system audio when you share a browser tab or a specific display.</p></fieldset>
+            </div>
+            <p id="record-setup-message" class="record-message" role="status"></p>
+            <button id="recover-recordings" class="button button-secondary" type="button" hidden>Resume saved upload</button>
+            <button id="start-recording" class="primaryButton" type="button" disabled>Choose a recording type</button>
+          </section>
+          <section class="record-stage" id="record-stage" hidden>
+            <div class="record-preview-wrap"><video id="record-preview" autoplay muted playsinline></video><video id="camera-bubble" autoplay muted playsinline></video><button id="dismiss-camera" class="dismiss-camera" type="button" aria-label="Dismiss camera overlay">×</button><span id="recording-indicator" class="recording-indicator"><i></i> Recording <b id="recording-time">00:00</b></span></div>
+            <div class="record-controls" aria-label="Recording controls">
+              <button id="toggle-camera" type="button">Camera off</button><button id="toggle-mic" type="button">Mic off</button><button id="toggle-screen" type="button">Screen share off</button><button id="toggle-pause" type="button">Pause</button><button id="stop-recording" class="stop-recording" type="button">Stop</button>
+            </div>
+            <p id="record-status" class="record-message" role="status" aria-live="polite">Preparing capture…</p>
+            <div id="upload-progress-wrap" class="record-upload-progress" hidden><progress id="upload-progress" max="100" value="0"></progress><span id="upload-progress-label">Saving recording…</span></div>
+          </section>
+        </main>
+      </div>
+    </div>
+    <script src="/static/recording.js" defer></script>
+    <script src="/static/script.js" defer></script>
+  </body>
+</html>

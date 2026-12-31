@@ -507,7 +507,8 @@ func DeleteVideo(w http.ResponseWriter, _ *http.Request, db *sql.DB, videoID str
 	defer unlockVideo(lockConn, videoID)
 
 	var rawObjectKey string
-	if err := db.QueryRow(`SELECT source_file_key FROM videos WHERE video_id=$1`, videoID).Scan(&rawObjectKey); err != nil {
+	var recordingSessionID sql.NullString
+	if err := db.QueryRow(`SELECT COALESCE(v.source_file_key,''),a.session_id FROM videos v LEFT JOIN recording_artifacts a USING(video_id) WHERE v.video_id=$1`, videoID).Scan(&rawObjectKey, &recordingSessionID); err != nil {
 		deleteLogger.Error("failed to read source object key", "error", err)
 		SendError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
@@ -528,6 +529,27 @@ func DeleteVideo(w http.ResponseWriter, _ *http.Request, db *sql.DB, videoID str
 			deleteLogger.Error("failed to delete S3 object", "object_key", key, "error", err)
 			SendError(w, http.StatusInternalServerError, "Error deleting video files")
 			return
+		}
+	}
+	if recordingSessionID.Valid {
+		prefix := filepath.ToSlash(filepath.Join("recording_pieces", recordingSessionID.String, videoID)) + "/"
+		paginator := s3.NewListObjectsV2Paginator(client, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
+		for paginator.HasMorePages() {
+			page, err := paginator.NextPage(context.Background())
+			if err != nil {
+				deleteLogger.Error("failed to list recording pieces", "error", err)
+				SendError(w, http.StatusInternalServerError, "Error deleting video files")
+				return
+			}
+			for _, object := range page.Contents {
+				if object.Key != nil {
+					if _, err := client.DeleteObject(context.Background(), &s3.DeleteObjectInput{Bucket: aws.String(bucket), Key: object.Key}); err != nil {
+						deleteLogger.Error("failed to delete recording piece", "object_key", *object.Key, "error", err)
+						SendError(w, http.StatusInternalServerError, "Error deleting video files")
+						return
+					}
+				}
+			}
 		}
 	}
 	chunkPrefix := storagekeys.HLSChunkPrefix(videoID)
@@ -569,6 +591,11 @@ func DeleteVideo(w http.ResponseWriter, _ *http.Request, db *sql.DB, videoID str
 		deleteLogger.Error("failed to delete database record", "error", err)
 		SendError(w, http.StatusInternalServerError, "Internal Server Error")
 		return
+	}
+	if recordingSessionID.Valid {
+		if _, err := db.Exec(`DELETE FROM recording_sessions WHERE session_id=$1 AND NOT EXISTS (SELECT 1 FROM recording_artifacts WHERE session_id=$1)`, recordingSessionID.String); err != nil {
+			deleteLogger.Error("failed to clean up empty recording session", "error", err)
+		}
 	}
 	deleteLogger.Info("video and its storage objects deleted")
 }

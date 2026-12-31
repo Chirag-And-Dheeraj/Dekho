@@ -31,6 +31,7 @@ import (
 const (
 	abandonedUploadTTL      = 24 * time.Hour
 	abandonedUploadInterval = 15 * time.Minute
+	abandonedRecordingTTL   = 30 * 24 * time.Hour
 )
 
 type createUploadRequest struct {
@@ -252,7 +253,7 @@ func StartAbandonedUploadCleanup(db *sql.DB) {
 
 func cleanupAbandonedUploads(db *sql.DB) {
 	cutoff := time.Now().Add(-abandonedUploadTTL)
-	rows, err := db.Query(`SELECT video_id FROM videos WHERE status=$1 AND upload_initiate_time <= $2 ORDER BY upload_initiate_time ASC LIMIT 100`, types.UploadPending, cutoff)
+	rows, err := db.Query(`SELECT v.video_id FROM videos v WHERE v.status=$1 AND v.upload_initiate_time <= $2 AND NOT EXISTS (SELECT 1 FROM recording_artifacts a WHERE a.video_id=v.video_id) ORDER BY v.upload_initiate_time ASC LIMIT 100`, types.UploadPending, cutoff)
 	if err != nil {
 		logger.Log.Error("failed to find abandoned uploads", "error", err)
 		return
@@ -276,6 +277,34 @@ func cleanupAbandonedUploads(db *sql.DB) {
 			logger.Log.Error("failed to clean abandoned upload", "video_id", videoID, "error", err)
 		}
 	}
+	cleanupAbandonedRecordings(db)
+}
+
+func cleanupAbandonedRecordings(db *sql.DB) {
+	cutoff := time.Now().Add(-abandonedRecordingTTL)
+	rows, err := db.Query(`SELECT v.video_id FROM videos v JOIN recording_artifacts a USING(video_id) WHERE v.status=$1 AND v.upload_initiate_time <= $2 ORDER BY v.upload_initiate_time ASC LIMIT 100`, types.UploadPending, cutoff)
+	if err != nil {
+		logger.Log.Error("failed to find abandoned recordings", "error", err)
+		return
+	}
+	var videoIDs []string
+	for rows.Next() {
+		var videoID string
+		if err := rows.Scan(&videoID); err != nil {
+			logger.Log.Error("failed to read abandoned recording", "error", err)
+			continue
+		}
+		videoIDs = append(videoIDs, videoID)
+	}
+	if err := rows.Err(); err != nil {
+		logger.Log.Error("failed while reading abandoned recordings", "error", err)
+	}
+	rows.Close()
+	for _, videoID := range videoIDs {
+		if err := cleanupAbandonedUpload(db, videoID, cutoff); err != nil {
+			logger.Log.Error("failed to clean abandoned recording", "video_id", videoID, "error", err)
+		}
+	}
 }
 
 func cleanupAbandonedUpload(db *sql.DB, videoID string, cutoff time.Time) error {
@@ -287,8 +316,8 @@ func cleanupAbandonedUpload(db *sql.DB, videoID string, cutoff time.Time) error 
 	}
 	defer releaseVideoLock()
 
-	var key, uploadID sql.NullString
-	err = db.QueryRowContext(ctx, `SELECT source_file_key,source_upload_id FROM videos WHERE video_id=$1 AND status=$2 AND upload_initiate_time <= $3`, videoID, types.UploadPending, cutoff).Scan(&key, &uploadID)
+	var key, uploadID, recordingSessionID sql.NullString
+	err = db.QueryRowContext(ctx, `SELECT v.source_file_key,v.source_upload_id,a.session_id FROM videos v LEFT JOIN recording_artifacts a USING(video_id) WHERE v.video_id=$1 AND v.status=$2 AND v.upload_initiate_time <= $3`, videoID, types.UploadPending, cutoff).Scan(&key, &uploadID, &recordingSessionID)
 	if err == sql.ErrNoRows {
 		return nil
 	}
@@ -313,8 +342,31 @@ func cleanupAbandonedUpload(db *sql.DB, videoID string, cutoff time.Time) error 
 			return fmt.Errorf("delete source object: %w", err)
 		}
 	}
+	if recordingSessionID.Valid {
+		prefix := filepath.ToSlash(filepath.Join("recording_pieces", recordingSessionID.String, videoID)) + "/"
+		paginator := s3.NewListObjectsV2Paginator(client, &s3.ListObjectsV2Input{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Prefix: aws.String(prefix)})
+		for paginator.HasMorePages() {
+			page, err := paginator.NextPage(ctx)
+			if err != nil {
+				return fmt.Errorf("list abandoned recording pieces: %w", err)
+			}
+			for _, object := range page.Contents {
+				if object.Key == nil {
+					continue
+				}
+				if _, err := client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Key: object.Key}); err != nil {
+					return fmt.Errorf("delete abandoned recording piece %q: %w", *object.Key, err)
+				}
+			}
+		}
+	}
 	if _, err := db.ExecContext(ctx, `DELETE FROM videos WHERE video_id=$1 AND status=$2 AND upload_initiate_time <= $3`, videoID, types.UploadPending, cutoff); err != nil {
 		return fmt.Errorf("delete expired upload record: %w", err)
+	}
+	if recordingSessionID.Valid {
+		if _, err := db.ExecContext(ctx, `DELETE FROM recording_sessions WHERE session_id=$1 AND NOT EXISTS (SELECT 1 FROM recording_artifacts WHERE session_id=$1)`, recordingSessionID.String); err != nil {
+			return fmt.Errorf("delete expired recording session: %w", err)
+		}
 	}
 	logger.Log.Info("abandoned upload and its storage objects deleted", "video_id", videoID)
 	return nil
