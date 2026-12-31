@@ -33,10 +33,13 @@ type Format struct {
 type VideoSource string
 
 const (
-	VideoSourceUploadForm VideoSource = "upload_form"
-	VideoSourceURLImport  VideoSource = "url_import"
-	VideoSourceAPIImport  VideoSource = "api_import"
-	VideoSourceOther      VideoSource = "other"
+	VideoSourceUploadForm            VideoSource = "upload_form"
+	VideoSourceURLImport             VideoSource = "url_import"
+	VideoSourceAPIImport             VideoSource = "api_import"
+	VideoSourceScreenRecording       VideoSource = "screen_recording"
+	VideoSourceCameraRecording       VideoSource = "camera_recording"
+	VideoSourceScreenCameraRecording VideoSource = "screen_camera_recording"
+	VideoSourceOther                 VideoSource = "other"
 )
 
 type VideoCodec string

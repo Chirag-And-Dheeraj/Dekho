@@ -190,6 +190,12 @@ func watchPageHandler(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func recordPageHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodGet {
+		http.ServeFile(w, r, "./client/record.html")
+	}
+}
+
 func configHandler(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method != http.MethodGet {
@@ -342,9 +348,18 @@ func setUpRoutes(queueClient *asynq.Client) {
 	http.HandleFunc("/upload", utils.Chain(uploadPageHandler, mw.Logging, mw.AuthRequired))
 	http.HandleFunc("/list", utils.Chain(listPageHandler, mw.Logging, mw.AuthRequired))
 	http.HandleFunc("/watch", utils.Chain(watchPageHandler, mw.Logging, mw.AuthRequired))
+	http.HandleFunc("/record", utils.Chain(recordPageHandler, mw.Logging, mw.AuthRequired))
 	http.HandleFunc("/config", configHandler)
 	http.HandleFunc("/video/", utils.Chain(func(w http.ResponseWriter, r *http.Request) {
 		videoHandler(w, r, queueClient)
+	}, mw.Logging, mw.AuthRequired))
+	http.HandleFunc("/recording/", utils.Chain(func(w http.ResponseWriter, r *http.Request) {
+		db, err := database.GetDBConn()
+		if err != nil {
+			utils.SendError(w, http.StatusInternalServerError, "Internal Server Error")
+			return
+		}
+		controllers.RecordingHandler(w, r, db, queueClient)
 	}, mw.Logging, mw.AuthRequired))
 	http.HandleFunc("/server-events/", utils.Chain(serverSentEventsHandler, mw.Logging, mw.AuthRequired))
 

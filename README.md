@@ -10,6 +10,7 @@ We launched [Dekho](https://peerlist.io/dheerajlalwani/project/dekho) on [Peerli
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Chirag-and-Dheeraj/video-streaming-server&type=Timeline)](https://www.star-history.com/#Chirag-and-Dheeraj/video-streaming-server&Timeline)
 
+
 ## Overview
 
 Dekho is a research and study project aimed at understanding and learning about audio and video streaming. Our primary focus was on implementing the [HLS (HTTP Live Streaming)](https://developer.apple.com/streaming) protocol to build an on-demand video streaming server.
@@ -91,6 +92,12 @@ Asynqmon is read-only and protected by HTTP Basic Auth (`ASYNQMON_USER` and `ASY
 ## Project Architecture
 
 Appwrite S3 object keys use `raw_files/<videoID><extension>`, `hls_chunks/<videoID>/<chunk>.ts`, `manifests/<videoID>.m3u8`, and `thumbnails/<videoID>.png`.
+
+## Browser recording
+
+Signed-in users can record a screen, camera, or screen with camera from the **Record** button in the library sidebar. Screen-plus-camera mode creates separate screen and camera videos plus a composited video. Microphone and system audio can be selected before recording. Recording pieces upload directly to Appwrite as capture continues; pieces recorded offline stay in browser IndexedDB and can be resumed from the Record page.
+
+Apply database migration `000012_create_recordings` before deploying the recording UI and API. The Appwrite bucket maximum still applies to each uploaded piece. Recording pieces are capped at the lower of 32 MiB and `FILE_SIZE_LIMIT`, so keep `FILE_SIZE_LIMIT` at or below the actual bucket maximum. The worker joins ordered pieces on local disk and processes them through the existing HLS pipeline.
 
 ![Architecture Diagram](documentation/static/dekho-architecture.excalidraw.png)
 

@@ -100,7 +100,7 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	var title, key, ownerID string
 	var source string
 	var status types.VideoStatus
-	err = h.DB.QueryRowContext(ctx, `SELECT title,source_file_key,user_id,status,video_source::text FROM videos WHERE video_id=$1 AND delete_flag=0`, videoID).Scan(&title, &key, &ownerID, &status, &source)
+	err = h.DB.QueryRowContext(ctx, `SELECT title,COALESCE(source_file_key,''),user_id,status,video_source::text FROM videos WHERE video_id=$1 AND delete_flag=0`, videoID).Scan(&title, &key, &ownerID, &status, &source)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
@@ -112,35 +112,74 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	}
 	metadata := sourceMetadata{source: types.VideoSource(source)}
 	log := logger.Log.With("video_id", videoID)
-	client, err := storage.NewS3Client(ctx)
-	if err != nil {
-		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("create storage client: %w", err))
-	}
-	object, err := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Key: aws.String(key)})
-	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("download source video: %w", err))
-	}
-	defer object.Body.Close()
-
 	workDir := filepath.Join(config.AppConfig.RootPath, "video", videoID)
 	if err := os.MkdirAll(workDir, 0755); err != nil {
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("create worker scratch directory: %w", err))
 	}
 	defer os.RemoveAll(workDir)
-	sourcePath := filepath.Join(workDir, filepath.Base(key))
+	extension := filepath.Ext(key)
+	if extension == "" {
+		var mimeType string
+		if err := h.DB.QueryRowContext(ctx, `SELECT mime_type FROM recording_artifacts WHERE video_id=$1`, videoID).Scan(&mimeType); err != nil {
+			return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("load recording artifact format: %w", err))
+		}
+		extension = ".webm"
+		if strings.Contains(mimeType, "mp4") {
+			extension = ".mp4"
+		}
+	}
+	sourcePath := filepath.Join(workDir, "recording"+extension)
 	sourceFile, err := os.Create(sourcePath)
 	if err != nil {
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("create source scratch file: %w", err))
 	}
-	if _, err := io.Copy(sourceFile, object.Body); err != nil {
+	client, err := storage.NewS3Client(ctx)
+	if err != nil {
+		_ = sourceFile.Close()
+		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("create storage client: %w", err))
+	}
+	if key != "" {
+		object, getErr := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Key: aws.String(key)})
+		if getErr != nil {
+			_ = sourceFile.Close()
+			return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("download source video: %w", getErr))
+		}
+		_, err = io.Copy(sourceFile, object.Body)
+		_ = object.Body.Close()
+	} else {
+		chunkRows, queryErr := h.DB.QueryContext(ctx, `SELECT storage_key FROM recording_chunks WHERE video_id=$1 ORDER BY sequence_number`, videoID)
+		if queryErr != nil {
+			_ = sourceFile.Close()
+			return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("load recording pieces: %w", queryErr))
+		}
+		for chunkRows.Next() {
+			var chunkKey string
+			if scanErr := chunkRows.Scan(&chunkKey); scanErr != nil {
+				err = scanErr
+				break
+			}
+			object, getErr := client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(config.AppConfig.AppwriteBucketID), Key: aws.String(chunkKey)})
+			if getErr != nil {
+				err = getErr
+				break
+			}
+			_, err = io.Copy(sourceFile, object.Body)
+			_ = object.Body.Close()
+			if err != nil {
+				break
+			}
+		}
+		if err == nil {
+			err = chunkRows.Err()
+		}
+		chunkRows.Close()
+	}
+	if err != nil {
 		_ = sourceFile.Close()
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("write downloaded source: %w", err))
+		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("assemble recording source: %w", err))
 	}
 	if err := sourceFile.Close(); err != nil {
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("close downloaded source: %w", err))
@@ -150,7 +189,7 @@ func (h *Handler) process(ctx context.Context, videoID string) error {
 	if err != nil {
 		return h.retryOrFail(ctx, videoID, ownerID, title, metadata, "", fmt.Errorf("probe source video: %w", err))
 	}
-	metadata = normalizeMetadata(probe, filepath.Ext(key))
+	metadata = normalizeMetadata(probe, extension)
 	metadata.source = types.VideoSource(source)
 	if !metadata.hasVideo {
 		return h.finish(ctx, videoID, ownerID, title, types.ProcessingFailed, metadata, types.VideoCodecUnknown, types.AudioCodecUnknown, "")
